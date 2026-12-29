@@ -46,57 +46,70 @@ export function createFeltTexture() {
   const cx = 512;
   const cy = 512;
 
-  // Deep Malabar indigo woven center with subtle warm vignette
-  const rad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 520);
-  rad.addColorStop(0, '#244554');
-  rad.addColorStop(0.62, '#1c3642');
-  rad.addColorStop(1, '#12242c');
+  // Bright sunlit Ludo emerald felt center
+  const rad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 440);
+  rad.addColorStop(0, '#44c25e');
+  rad.addColorStop(0.62, '#2ca045');
+  rad.addColorStop(1, '#1d7530');
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, 1024, 1024);
 
-  // Subtle woven linen grain
-  ctx.fillStyle = 'rgba(248, 241, 226, 0.035)';
-  for (let i = 0; i < 4500; i++) {
-    const x = Math.random() * 1024;
-    const y = Math.random() * 1024;
-    ctx.fillRect(x, y, 2, 1);
+  // Subtle felt grain
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+  for (let i = 0; i < 3800; i++) {
+    ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 1);
   }
 
-  // Inlaid muted mustard-gold ornamental rings
-  ctx.strokeStyle = 'rgba(194, 141, 44, 0.52)';
-  ctx.lineWidth = 6;
+  // Iconic 4-quadrant Ludo color ring (Red, Yellow, Blue, Green)
+  const quadColors = ['#e53935', '#ffc414', '#1976d2', '#2ca045'];
+  for (let i = 0; i < 4; i++) {
+    const start = i * (Math.PI / 2) - Math.PI / 4;
+    const end = start + Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 476, start, end);
+    ctx.arc(cx, cy, 412, end, start, true);
+    ctx.closePath();
+    ctx.fillStyle = quadColors[i];
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#12263f';
+    ctx.stroke();
+  }
+
+  // Crisp white inner rim separating ring from center
+  ctx.strokeStyle = '#fffdf8';
+  ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.arc(cx, cy, 456, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 410, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(232, 196, 122, 0.28)';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 434, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Traditional subtle lotus mandala in the center
+  // Cheerful Ludo golden 4-point center medallion
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.strokeStyle = 'rgba(194, 141, 44, 0.26)';
-  ctx.lineWidth = 3;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 4; i++) {
     ctx.save();
-    ctx.rotate((i / 12) * Math.PI * 2);
+    ctx.rotate(i * (Math.PI / 2));
     ctx.beginPath();
-    ctx.moveTo(0, -45);
-    ctx.quadraticCurveTo(32, -95, 0, -145);
-    ctx.quadraticCurveTo(-32, -95, 0, -45);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-92, -92);
+    ctx.lineTo(92, -92);
+    ctx.closePath();
+    ctx.fillStyle = quadColors[i];
+    ctx.globalAlpha = 0.28;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.stroke();
     ctx.restore();
   }
+  ctx.fillStyle = '#ffc414';
   ctx.beginPath();
   ctx.arc(0, 0, 42, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(194, 141, 44, 0.18)';
-  ctx.beginPath();
-  ctx.arc(0, 0, 18, 0, Math.PI * 2);
   ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
   ctx.restore();
 
   const tex = new THREE.CanvasTexture(c);
@@ -108,8 +121,8 @@ export function createFloorTexture() {
   const c = makeCanvas(512, 512);
   const ctx = c.getContext('2d');
 
-  // Warm linen & muted terracotta Athangudi-inspired courtyard tiles
-  ctx.fillStyle = '#e5d6ba';
+  // Bright cheerful azure-blue & soft sky checkered floor
+  ctx.fillStyle = '#3897e6';
   ctx.fillRect(0, 0, 512, 512);
 
   const size = 256;
@@ -118,30 +131,16 @@ export function createFloorTexture() {
       const x = col * size;
       const y = row * size;
       const alt = (row + col) % 2 === 0;
-      ctx.fillStyle = alt ? '#e9dcc2' : '#dcc9a8';
-      ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+      ctx.fillStyle = alt ? '#48a4ee' : '#2d8ae0';
+      ctx.fillRect(x, y, size, size);
 
-      // Subtle diamond motif
-      ctx.save();
-      ctx.translate(x + size / 2, y + size / 2);
-      ctx.strokeStyle = alt ? 'rgba(179, 69, 44, 0.16)' : 'rgba(28, 54, 66, 0.14)';
-      ctx.lineWidth = 4;
+      // Subtle playful corner dot
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
       ctx.beginPath();
-      ctx.moveTo(0, -68);
-      ctx.lineTo(68, 0);
-      ctx.lineTo(0, 68);
-      ctx.lineTo(-68, 0);
-      ctx.closePath();
-      ctx.stroke();
-
-      ctx.fillStyle = alt ? 'rgba(179, 69, 44, 0.13)' : 'rgba(28, 54, 66, 0.11)';
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.arc(x + size / 2, y + size / 2, 22, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
 
-      // Grout line
-      ctx.strokeStyle = 'rgba(90, 64, 42, 0.22)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
       ctx.lineWidth = 3;
       ctx.strokeRect(x, y, size, size);
     }
@@ -208,54 +207,57 @@ export function createRevealedCardTexture({ role, points, lang, badge }) {
   const c = makeCanvas(320, 400);
   const ctx = c.getContext('2d');
 
-  // Cream cardstock base
-  ctx.fillStyle = '#f8f1e2';
-  roundRect(ctx, 10, 10, 300, 380, 22);
+  // Crisp pure white Ludo card base
+  ctx.fillStyle = '#fffdf8';
+  roundRect(ctx, 10, 10, 300, 380, 26);
   ctx.fill();
 
-  // Outer accent border
-  ctx.strokeStyle = role.color || '#3a2618';
+  // Bold dark navy game border
+  ctx.strokeStyle = '#12263f';
   ctx.lineWidth = 10;
-  roundRect(ctx, 14, 14, 292, 372, 18);
+  roundRect(ctx, 14, 14, 292, 372, 22);
   ctx.stroke();
 
-  // Top color band
-  ctx.fillStyle = role.color || '#1c3642';
-  roundRect(ctx, 26, 26, 268, 72, 12);
+  // Vibrant top color band
+  ctx.fillStyle = role.color || '#1976d2';
+  roundRect(ctx, 26, 26, 268, 72, 16);
   ctx.fill();
 
   const label = lang === 'ml' ? role.nameMl : role.nameEn;
   const subLabel = lang === 'ml' ? role.nameEn : role.nameMl;
 
-  ctx.fillStyle = '#f8f1e2';
-  ctx.font = `bold ${lang === 'ml' ? 28 : 30}px "Noto Sans Malayalam", "Manrope", sans-serif`;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `bold ${lang === 'ml' ? 28 : 32}px "Noto Sans Malayalam", "Fredoka", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(label, 160, 62, 248);
 
-  // Emoji medallion with crisp ring for high contrast against cream card
-  ctx.fillStyle = role.accent ? `${role.accent}2e` : 'rgba(194, 141, 44, 0.24)';
+  // Emoji medallion with crisp vibrant ring
+  ctx.fillStyle = role.accent ? `${role.accent}2b` : 'rgba(255, 196, 20, 0.25)';
   ctx.beginPath();
   ctx.arc(160, 182, 68, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = role.color || '#3a2618';
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = role.color || '#12263f';
+  ctx.lineWidth = 5;
   ctx.stroke();
-  ctx.fillStyle = '#2c1d13';
+  ctx.fillStyle = '#12263f';
   ctx.font = '76px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   ctx.fillText(role.emoji || '?', 160, 188);
 
   // Secondary language subtitle
-  ctx.fillStyle = '#59412f';
-  ctx.font = '700 22px "Noto Sans Malayalam", "Manrope", sans-serif';
+  ctx.fillStyle = '#435c7a';
+  ctx.font = '800 22px "Noto Sans Malayalam", "Nunito", sans-serif';
   ctx.fillText(subLabel, 160, 268, 250);
 
-  // Points pill (cardamom leaf green / burnt terracotta)
-  ctx.fillStyle = points > 0 ? '#2a6144' : '#b3452c';
-  roundRect(ctx, 64, 298, 192, 58, 14);
+  // Points pill (vibrant Ludo emerald green / cherry red)
+  ctx.fillStyle = points > 0 ? '#2ca045' : '#e53935';
+  roundRect(ctx, 64, 298, 192, 58, 29);
   ctx.fill();
-  ctx.fillStyle = '#f8f1e2';
-  ctx.font = '800 32px "Manrope", sans-serif';
+  ctx.strokeStyle = '#12263f';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 32px "Fredoka", "Nunito", sans-serif';
   ctx.fillText(`${points >= 0 ? '+' : ''}${points}`, 160, 329);
 
   // Optional badge (SWAPPED / CAUGHT / ESCAPED)
@@ -419,36 +421,36 @@ export function createNameplateTexture({ name, score, isYou, isHost, hasPicked, 
   roundRect(ctx, 18, 22, 348, 86, 22);
   ctx.fill();
 
-  // Cream cardstock or Malabar indigo for YOU
-  ctx.fillStyle = isYou ? '#1c3642' : policeAnnounced ? '#b3452c' : '#f8f1e2';
-  roundRect(ctx, 14, 14, 356, 86, 16);
+  // Crisp white card, royal blue for YOU, cherry red for announced Police
+  ctx.fillStyle = isYou ? '#1976d2' : policeAnnounced ? '#e53935' : '#fffdf8';
+  roundRect(ctx, 14, 14, 356, 86, 22);
   ctx.fill();
 
-  ctx.strokeStyle = isYou ? '#c28d2c' : policeAnnounced ? '#f2e2bc' : '#3a2618';
-  ctx.lineWidth = 5;
-  roundRect(ctx, 16, 16, 352, 82, 14);
+  ctx.strokeStyle = isYou ? '#ffc414' : policeAnnounced ? '#fff' : '#12263f';
+  ctx.lineWidth = 6;
+  roundRect(ctx, 16, 16, 352, 82, 20);
   ctx.stroke();
 
   // Name
   const prefix = isHost ? '★ ' : policeAnnounced ? '◆ ' : isBot ? '· ' : '';
-  ctx.fillStyle = isYou || policeAnnounced ? '#f8f1e2' : '#2c1d13';
-  ctx.font = '800 30px "Manrope", "Noto Sans Malayalam", sans-serif';
+  ctx.fillStyle = isYou || policeAnnounced ? '#ffffff' : '#12263f';
+  ctx.font = '800 31px "Nunito", "Noto Sans Malayalam", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(`${prefix}${name}`, 192, 44, 320);
 
   // Score + pick dot
   const scoreText = `${score} pts`;
-  ctx.font = '700 23px "Manrope", sans-serif';
-  ctx.fillStyle = isYou || policeAnnounced ? '#f2e2bc' : '#1c3642';
+  ctx.font = '800 23px "Nunito", sans-serif';
+  ctx.fillStyle = isYou ? '#ffd64f' : policeAnnounced ? '#fff7d6' : '#2ca045';
   ctx.fillText(scoreText, showPickedDot ? 174 : 192, 76);
 
   if (showPickedDot) {
     ctx.beginPath();
     ctx.arc(248, 76, 10, 0, Math.PI * 2);
-    ctx.fillStyle = hasPicked ? '#2a6144' : '#c28d2c';
+    ctx.fillStyle = hasPicked ? '#2ca045' : '#ffc414';
     ctx.fill();
-    ctx.strokeStyle = '#f8f1e2';
+    ctx.strokeStyle = '#12263f';
     ctx.lineWidth = 2.5;
     ctx.stroke();
   }

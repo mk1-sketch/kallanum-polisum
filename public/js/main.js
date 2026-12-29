@@ -107,11 +107,11 @@ function setLanguage(nextLang) {
 }
 
 function applyTranslations() {
-  $('topbar-title').textContent = t(lang, 'appTitle');
-  $('topbar-sub').textContent = t(lang, 'appSubtitle');
   $('home-title').textContent = t(lang, 'appTitle');
   $('home-subtitle').textContent = t(lang, 'appSubtitle');
-  $('home-tagline').textContent = t(lang, 'tagline');
+  $('home-tagline').textContent = lang === 'ml'
+    ? '15 പേർക്ക് വരെ · കള്ളനെ പിടിക്കൂ · വിജയിയാകൂ'
+    : 'Up to 15 players · Find the thief · Rule the table';
   $('lbl-create-room').textContent = t(lang, 'createRoom');
   $('lbl-join-room').textContent = t(lang, 'joinRoom');
   $('lbl-lan-note').textContent = t(lang, 'lanNote');
@@ -123,6 +123,7 @@ function applyTranslations() {
   $('lbl-choose-avatar').textContent = t(lang, 'chooseAvatar');
   $('lbl-back').textContent = t(lang, 'back');
   $('lbl-form-submit').textContent = formMode === 'create' ? t(lang, 'startRoom') : t(lang, 'enterGame');
+  $('home-form-heading').textContent = formMode === 'create' ? t(lang, 'createRoom') : t(lang, 'joinRoom');
 
   $('lbl-tab-players').textContent = t(lang, 'players');
   $('lbl-tab-settings').textContent = t(lang, 'settings');
@@ -233,20 +234,21 @@ function renderAvatarPicker() {
 
 function openHomeForm(mode, prefillCode = '') {
   formMode = mode;
-  $('home-landing-actions').hidden = true;
-  $('home-form').hidden = false;
+  $('home-form-backdrop').hidden = false;
   $('row-room-code').hidden = mode !== 'join';
   $('input-code').required = mode === 'join';
   if (prefillCode) $('input-code').value = prefillCode;
   $('lbl-form-submit').textContent = mode === 'create' ? t(lang, 'startRoom') : t(lang, 'enterGame');
+  $('home-form-heading').textContent = mode === 'create' ? t(lang, 'createRoom') : t(lang, 'joinRoom');
+  $('home-form-band').className = `dialog-band ${mode === 'create' ? 'band-green' : 'band-yellow'}`;
+  $('btn-form-submit').className = `btn btn-lg ${mode === 'create' ? 'btn-green' : 'btn-yellow'}`;
   $('home-error').hidden = true;
   renderAvatarPicker();
   setTimeout(() => $('input-name').focus(), 40);
 }
 
 function closeHomeForm() {
-  $('home-form').hidden = true;
-  $('home-landing-actions').hidden = false;
+  $('home-form-backdrop').hidden = true;
   $('home-error').hidden = true;
 }
 
@@ -277,6 +279,7 @@ function renderAll() {
   $('btn-players').hidden = !inGame;
   $('btn-scoreboard').hidden = !inGame;
   $('btn-leave').hidden = !hasRoom;
+  $('btn-reset-cam').hidden = !(hasRoom && (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION' || roomState.phase === 'REVEAL'));
 
   // Mobile overflow menu mirrors
   $('mobile-menu-meta').hidden = !hasRoom;
@@ -1026,6 +1029,26 @@ $('btn-play-again').addEventListener('click', () => {
   $(id).addEventListener('click', (e) => {
     if (e.target.id === id) $(id).hidden = true;
   });
+});
+
+$('home-form-backdrop').addEventListener('click', (e) => {
+  if (e.target.id === 'home-form-backdrop') closeHomeForm();
+});
+
+$('btn-reset-cam').addEventListener('click', () => {
+  sfx.playClick();
+  scene3d.resetCamera();
+});
+
+$('hud-room-code-chip').addEventListener('click', async () => {
+  if (!roomState) return;
+  const url = getShareJoinUrl(roomState.roomCode);
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast(`${t(lang, 'copied')} ${roomState.roomCode}`);
+  } catch {
+    prompt(t(lang, 'copyLink'), url);
+  }
 });
 
 // Apply initial language & check ?code= query parameter from QR / shared link

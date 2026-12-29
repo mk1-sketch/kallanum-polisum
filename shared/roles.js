@@ -10,8 +10,8 @@ export const SPECIAL_ROLES = {
     defaultPoints: 150,
     minPoints: 100,
     maxPoints: 200,
-    color: '#1c3642',
-    accent: '#2c5364',
+    color: '#1976d2',
+    accent: '#42a5f5',
     descEn: 'Tell your team you are the Police, then tap the Thief’s face!',
     descMl: 'നിങ്ങൾ പോലീസ് ആണെന്ന് ടീമിനോട് പറയുക, എന്നിട്ട് കള്ളന്റെ മുഖത്ത് ക്ലിക്ക് ചെയ്യുക!'
   },
@@ -21,8 +21,8 @@ export const SPECIAL_ROLES = {
     nameMl: 'കള്ളൻ',
     emoji: '🥷',
     defaultPoints: 0,
-    color: '#b3452c',
-    accent: '#d46046',
+    color: '#e53935',
+    accent: '#ff6f60',
     descEn: 'Stay calm and blend in! If the Police guesses wrong, you steal their points.',
     descMl: 'ശാന്തനായി അഭിനയിക്കൂ! പോലീസ് തെറ്റായി ഊഹിച്ചാൽ ആ പോയിന്റ് നിങ്ങൾക്ക് കിട്ടും.'
   }

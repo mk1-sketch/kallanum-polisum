@@ -24,8 +24,8 @@ export class KallanumScene3D {
     this.onSeatClick = onSeatClick || (() => {});
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#e5d6ba');
-    this.scene.fog = new THREE.Fog('#e5d6ba', 20, 48);
+    this.scene.background = new THREE.Color('#3b9be8');
+    this.scene.fog = new THREE.Fog('#3b9be8', 22, 52);
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
@@ -239,40 +239,15 @@ export class KallanumScene3D {
     foot.receiveShadow = true;
     tableGroup.add(foot);
 
-    // Subtle brass bowl of marigold petals placed off-edge on floor-side planter mood
-    // Four warm courtyard pillars softly in the distance for veranda atmosphere
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: '#d9c5a3',
-      roughness: 0.85,
-      metalness: 0.02
-    });
-    const pillarBaseMat = new THREE.MeshStandardMaterial({
-      color: '#9c5a3b',
-      roughness: 0.75
-    });
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
-      const px = Math.cos(a) * 11.5;
-      const pz = Math.sin(a) * 11.5;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 7.5, 16), pillarMat);
-      pillar.position.set(px, 1.5, pz);
-      pillar.receiveShadow = true;
-      this.scene.add(pillar);
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.55, 1.05), pillarBaseMat);
-      base.position.set(px, -1.92, pz);
-      this.scene.add(base);
-    }
-
     this.scene.add(tableGroup);
 
-    // Warm subtle floor shadow ring under table
+    // Subtle deep-blue contact shadow under the sunlit table
     const shadowDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(4.8, 48),
+      new THREE.CircleGeometry(4.9, 48),
       new THREE.MeshBasicMaterial({
-        color: '#6e4e2d',
+        color: '#0e4c8a',
         transparent: true,
-        opacity: 0.14
+        opacity: 0.22
       })
     );
     shadowDisc.rotation.x = -Math.PI / 2;
@@ -895,10 +870,29 @@ export class KallanumScene3D {
     this.seats.clear();
   }
 
+  resetCamera() {
+    if (!this.lastState) {
+      this._setCameraTarget(new THREE.Vector3(0, 6.8, 11.2), new THREE.Vector3(0, 0.3, 0));
+      return;
+    }
+    const k = this._aspectScale();
+    const s = k * (this.lastState.players.length > 10 ? 1.12 : 1.0);
+    this.autoOrbit = false;
+    if (this.phase === 'PICKING') {
+      this._setCameraTarget(new THREE.Vector3(0, 10.2 * s, 10.8 * s), new THREE.Vector3(0, 0.15, 0));
+    } else if (this.phase === 'DISCUSSION') {
+      this._focusFromSeat(this.youId, 11.4 * s, 6.4 * s);
+    } else if (this.phase === 'REVEAL' || this.phase === 'FINISHED') {
+      this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.5, 0));
+    } else {
+      this.autoOrbit = true;
+    }
+  }
+
   triggerRevealEffect(caught) {
     const colors = caught
-      ? ['#c28d2c', '#1c3642', '#2a6144', '#f8f1e2', '#e2b659']
-      : ['#b3452c', '#8f301b', '#3a2618', '#c28d2c'];
+      ? ['#e53935', '#ffc414', '#2ca045', '#1976d2', '#ffffff']
+      : ['#e53935', '#ffc414', '#12263f', '#ff7043'];
 
     const count = caught ? 90 : 48;
     const geo = new THREE.PlaneGeometry(0.16, 0.22);
