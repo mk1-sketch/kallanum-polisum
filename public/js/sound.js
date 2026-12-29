@@ -120,6 +120,7 @@ class SoundFX {
 
   // Crisp paper rustle when chits are shuffled & tossed onto table
   playPaperToss() {
+    this.stopActive();
     this.haptic([18, 25, 18]);
     const ctx = this.ensure();
     if (!ctx) return;

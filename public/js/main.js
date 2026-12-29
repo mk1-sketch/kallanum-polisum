@@ -792,10 +792,12 @@ socket.on('room:state', (state) => {
   if (dealChanged) {
     lastDealId = state.round.dealId;
     secretVisible = true;
+    sfx.stopActive();
     sfx.playPaperToss();
   }
   if (state.phase === 'LOBBY') {
     lastDealId = null;
+    if (prevPhase && prevPhase !== 'LOBBY') sfx.stopActive();
   }
   if (prevPhase !== state.phase && state.phase === 'REVEAL') {
     setRevealCollapsed(false);
@@ -825,6 +827,7 @@ socket.on('round:revealed', (result) => {
 });
 
 socket.on('room:kicked', () => {
+  sfx.stopActive();
   clearSession();
   roomState = null;
   scene3d.showPreviewTable();
@@ -1058,6 +1061,7 @@ $('btn-sound').addEventListener('click', toggleSound);
 $('mm-sound').addEventListener('click', () => { toggleSound(); closeMobileMenu(); });
 
 function leaveRoom() {
+  sfx.stopActive();
   closeMobileMenu();
   socket.emit('room:leave');
   clearSession();
