@@ -1,0 +1,1051 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { AVATAR_MAP } from '/shared/avatars.js';
+import { ROLE_MAP } from '/shared/roles.js';
+import {
+  createWoodTexture,
+  createFeltTexture,
+  createFloorTexture,
+  createPaperSlipTexture,
+  createRevealedCardTexture,
+  createAvatarFaceTexture,
+  createNameplateTexture
+} from './textures.js';
+
+const TABLE_RADIUS = 3.55;
+const FELT_RADIUS = 3.0;
+const SEAT_RADIUS = 4.45;
+const TABLE_TOP_Y = 0.25;
+
+export class KallanumScene3D {
+  constructor(container, { onSlipClick, onSeatClick } = {}) {
+    this.container = container;
+    this.onSlipClick = onSlipClick || (() => {});
+    this.onSeatClick = onSeatClick || (() => {});
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#e5d6ba');
+    this.scene.fog = new THREE.Fog('#e5d6ba', 20, 48);
+
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 85);
+    this.camera.position.set(0, 7.6, 11.4);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+    container.appendChild(this.renderer.domElement);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.07;
+    this.controls.enablePan = false;
+    this.controls.minDistance = 5.5;
+    this.controls.maxDistance = 26;
+    this.controls.minPolarAngle = 0.28;
+    this.controls.maxPolarAngle = Math.PI * 0.44;
+    this.controls.target.set(0, 0.4, 0);
+    this.controls.update();
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    this.pointerDownPos = { x: 0, y: 0 };
+
+    // Shared reusable textures
+    this.paperTex = createPaperSlipTexture();
+
+    // State caches
+    this.seats = new Map(); // playerId -> seatObj
+    this.slips = new Map(); // slipIndex -> slipObj
+    this.particles = [];
+    this.currentDealId = null;
+    this.interactiveMode = 'none'; // 'none' | 'pick' | 'hunt'
+    this.hoveredSlipIndex = null;
+    this.hoveredSeatId = null;
+    this.youId = null;
+    this.phase = 'HOME';
+    this.lang = 'en';
+    this.cameraLerp = null;
+    this.autoOrbit = true;
+    this.clock = new THREE.Clock();
+    this.lastState = null;
+
+    this._setupLights();
+    this._setupEnvironment();
+    this._bindEvents();
+
+    this.rafId = requestAnimationFrame(this._animate);
+  }
+
+  _setupLights() {
+    // Warm sunlit veranda hemisphere fill
+    const hemi = new THREE.HemisphereLight('#fff6e0', '#8f6c47', 1.1);
+    hemi.position.set(0, 14, 0);
+    this.scene.add(hemi);
+
+    // Golden-hour key sunlight
+    const key = new THREE.DirectionalLight('#fff0cf', 1.55);
+    key.position.set(7.5, 13, 6.5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.near = 2;
+    key.shadow.camera.far = 32;
+    const d = 8.5;
+    key.shadow.camera.left = -d;
+    key.shadow.camera.right = d;
+    key.shadow.camera.top = d;
+    key.shadow.camera.bottom = -d;
+    key.shadow.bias = -0.0005;
+    this.scene.add(key);
+
+    // Soft cool-teal bounce rim light from opposite side for depth
+    const rim = new THREE.DirectionalLight('#c4ebe2', 0.55);
+    rim.position.set(-8, 6, -7);
+    this.scene.add(rim);
+  }
+
+  _setupEnvironment() {
+    const woodTex = createWoodTexture();
+    const feltTex = createFeltTexture();
+    const floorTex = createFloorTexture();
+
+    // Courtyard Athangudi-inspired floor
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(30, 64),
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        roughness: 0.78,
+        metalness: 0.04
+      })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2.2;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    // Subtle circular carved teak table group
+    const tableGroup = new THREE.Group();
+
+    // Thick teak table base disc
+    const tableTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(TABLE_RADIUS, TABLE_RADIUS * 0.96, 0.44, 64),
+      new THREE.MeshStandardMaterial({
+        map: woodTex,
+        roughness: 0.45,
+        metalness: 0.06
+      })
+    );
+    tableTop.position.y = 0.0;
+    tableTop.castShadow = true;
+    tableTop.receiveShadow = true;
+    tableGroup.add(tableTop);
+
+    // Raised beveled wooden rim
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(TABLE_RADIUS - 0.25, 0.22, 18, 64),
+      new THREE.MeshStandardMaterial({
+        map: woodTex,
+        roughness: 0.36,
+        metalness: 0.08
+      })
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.16;
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    tableGroup.add(rim);
+
+    // Inlaid Kerala temple brass trim ring
+    const brassRing = new THREE.Mesh(
+      new THREE.TorusGeometry(FELT_RADIUS + 0.03, 0.048, 16, 64),
+      new THREE.MeshStandardMaterial({
+        color: '#dca84c',
+        roughness: 0.26,
+        metalness: 0.85
+      })
+    );
+    brassRing.rotation.x = Math.PI / 2;
+    brassRing.position.y = TABLE_TOP_Y + 0.015;
+    tableGroup.add(brassRing);
+
+    // Outer decorative brass inlay ring
+    const outerBrass = new THREE.Mesh(
+      new THREE.TorusGeometry(TABLE_RADIUS + 0.02, 0.035, 12, 64),
+      new THREE.MeshStandardMaterial({
+        color: '#c99438',
+        roughness: 0.32,
+        metalness: 0.82
+      })
+    );
+    outerBrass.rotation.x = Math.PI / 2;
+    outerBrass.position.y = 0.02;
+    tableGroup.add(outerBrass);
+
+    // Peacock teal woven linen center
+    const felt = new THREE.Mesh(
+      new THREE.CylinderGeometry(FELT_RADIUS, FELT_RADIUS, 0.06, 64),
+      new THREE.MeshStandardMaterial({
+        map: feltTex,
+        roughness: 0.88,
+        metalness: 0.02
+      })
+    );
+    felt.position.y = TABLE_TOP_Y - 0.015;
+    felt.receiveShadow = true;
+    tableGroup.add(felt);
+
+    // Carved wooden pedestal column
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.92, 2.2, 24),
+      new THREE.MeshStandardMaterial({
+        map: woodTex,
+        roughness: 0.5,
+        metalness: 0.05
+      })
+    );
+    pedestal.position.y = -1.2;
+    pedestal.castShadow = true;
+    tableGroup.add(pedestal);
+
+    // Pedestal brass collar
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.75, 0.07, 12, 32),
+      new THREE.MeshStandardMaterial({
+        color: '#d4a24c',
+        roughness: 0.28,
+        metalness: 0.82
+      })
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -1.95;
+    tableGroup.add(collar);
+
+    // Pedestal foot base
+    const foot = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4, 1.9, 0.3, 32),
+      new THREE.MeshStandardMaterial({
+        map: woodTex,
+        roughness: 0.52,
+        metalness: 0.05
+      })
+    );
+    foot.position.y = -2.08;
+    foot.receiveShadow = true;
+    tableGroup.add(foot);
+
+    // Subtle brass bowl of marigold petals placed off-edge on floor-side planter mood
+    // Four warm courtyard pillars softly in the distance for veranda atmosphere
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: '#d9c5a3',
+      roughness: 0.85,
+      metalness: 0.02
+    });
+    const pillarBaseMat = new THREE.MeshStandardMaterial({
+      color: '#9c5a3b',
+      roughness: 0.75
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      const px = Math.cos(a) * 11.5;
+      const pz = Math.sin(a) * 11.5;
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 7.5, 16), pillarMat);
+      pillar.position.set(px, 1.5, pz);
+      pillar.receiveShadow = true;
+      this.scene.add(pillar);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.55, 1.05), pillarBaseMat);
+      base.position.set(px, -1.92, pz);
+      this.scene.add(base);
+    }
+
+    this.scene.add(tableGroup);
+
+    // Warm subtle floor shadow ring under table
+    const shadowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(4.8, 48),
+      new THREE.MeshBasicMaterial({
+        color: '#6e4e2d',
+        transparent: true,
+        opacity: 0.14
+      })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = -2.19;
+    this.scene.add(shadowDisc);
+  }
+
+  _bindEvents() {
+    this._onResize = () => {
+      const w = this.container.clientWidth || window.innerWidth;
+      const h = this.container.clientHeight || window.innerHeight;
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', this._onResize);
+
+    const dom = this.renderer.domElement;
+
+    this._onPointerDown = (e) => {
+      this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.autoOrbit = false;
+      this.cameraLerp = null;
+    };
+
+    this._onPointerMove = (e) => {
+      this._updatePointer(e);
+      this._updateHover();
+    };
+
+    this._onPointerUp = (e) => {
+      const dist = Math.hypot(
+        e.clientX - this.pointerDownPos.x,
+        e.clientY - this.pointerDownPos.y
+      );
+      if (dist > 8) return; // Was an orbit drag, not a click
+      this._updatePointer(e);
+      this._handleClick();
+    };
+
+    dom.addEventListener('pointerdown', this._onPointerDown);
+    dom.addEventListener('pointermove', this._onPointerMove);
+    dom.addEventListener('pointerup', this._onPointerUp);
+  }
+
+  _updatePointer(e) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  _updateHover() {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    let cursor = 'grab';
+    this.hoveredSlipIndex = null;
+    this.hoveredSeatId = null;
+
+    if (this.interactiveMode === 'pick') {
+      const pickables = [];
+      for (const s of this.slips.values()) {
+        if (!s.pickedBy && s.settled) pickables.push(s.hitMesh);
+      }
+      const hits = this.raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0) {
+        this.hoveredSlipIndex = hits[0].object.userData.slipIndex;
+        cursor = 'pointer';
+      }
+    } else if (this.interactiveMode === 'hunt') {
+      const pickables = [];
+      for (const seat of this.seats.values()) {
+        if (seat.playerId !== this.youId) pickables.push(seat.hitMesh);
+      }
+      const hits = this.raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0) {
+        this.hoveredSeatId = hits[0].object.userData.playerId;
+        cursor = 'crosshair';
+      }
+    }
+
+    this.renderer.domElement.style.cursor = cursor;
+  }
+
+  _handleClick() {
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+
+    if (this.interactiveMode === 'pick') {
+      const pickables = [];
+      for (const s of this.slips.values()) {
+        if (!s.pickedBy && s.settled) pickables.push(s.hitMesh);
+      }
+      const hits = this.raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0) {
+        this.onSlipClick(hits[0].object.userData.slipIndex);
+      }
+    } else if (this.interactiveMode === 'hunt') {
+      const pickables = [];
+      for (const seat of this.seats.values()) {
+        if (seat.playerId !== this.youId) pickables.push(seat.hitMesh);
+      }
+      const hits = this.raycaster.intersectObjects(pickables, false);
+      if (hits.length > 0) {
+        this.onSeatClick(hits[0].object.userData.playerId);
+      }
+    }
+  }
+
+  /**
+   * Show a calm welcoming preview table on the landing screen before joining a room.
+   */
+  showPreviewTable() {
+    this.clearSeats();
+    this.clearSlips();
+    this.phase = 'HOME';
+    this.interactiveMode = 'none';
+    this.autoOrbit = true;
+
+    const demoPlayers = [
+      { id: 'd1', name: 'Rajan', avatarId: 'av1', score: 1000, seatIndex: 0 },
+      { id: 'd2', name: 'Meera', avatarId: 'av2', score: 900, seatIndex: 1 },
+      { id: 'd3', name: 'Arun', avatarId: 'av3', score: 800, seatIndex: 2 },
+      { id: 'd4', name: 'Anjali', avatarId: 'av4', score: 600, seatIndex: 3 },
+      { id: 'd5', name: 'Kiran', avatarId: 'av5', score: 150, seatIndex: 4 },
+      { id: 'd6', name: 'Divya', avatarId: 'av6', score: 0, seatIndex: 5 }
+    ];
+    this._syncSeats(demoPlayers, { showPickedDot: false, revealedResult: null });
+
+    // Place a handful of folded paper slips playfully on the felt
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + 0.3;
+      const r = i % 2 === 0 ? 0.9 : 1.55;
+      const mesh = this._createSlipMesh(i);
+      mesh.group.position.set(Math.cos(a) * r, TABLE_TOP_Y + 0.06, Math.sin(a) * r);
+      mesh.group.rotation.y = a * 1.7;
+      mesh.settled = true;
+      mesh.targetPos.copy(mesh.group.position);
+      this.scene.add(mesh.group);
+      this.slips.set(i, mesh);
+    }
+
+    this._setCameraTarget(new THREE.Vector3(0, 6.8, 10.2), new THREE.Vector3(0, 0.3, 0));
+  }
+
+  updateState(state, lang = 'en') {
+    if (!state) {
+      this.showPreviewTable();
+      return;
+    }
+
+    const prevPhase = this.phase;
+    this.phase = state.phase;
+    this.lang = lang;
+    this.youId = state.youId;
+    this.lastState = state;
+
+    const isPolice = state.myAssignment?.roleId === 'police';
+    const hasPicked = Boolean(state.myAssignment);
+    const isReveal = state.phase === 'REVEAL' || state.phase === 'FINISHED';
+    const revealedResult = isReveal ? state.round?.result : null;
+
+    if (state.phase === 'PICKING' && !hasPicked && state.round?.pickMode === 'manual') {
+      this.interactiveMode = 'pick';
+    } else if (state.phase === 'DISCUSSION' && isPolice) {
+      this.interactiveMode = 'hunt';
+    } else {
+      this.interactiveMode = 'none';
+    }
+
+    // Sync seated players
+    this._syncSeats(state.players, {
+      showPickedDot: state.phase === 'PICKING',
+      revealedResult
+    });
+
+    // Sync slips when round exists
+    if (!state.round || state.phase === 'LOBBY') {
+      this.clearSlips();
+      this.currentDealId = null;
+    } else {
+      const isNewDeal = state.round.dealId !== this.currentDealId;
+      if (isNewDeal) {
+        this.currentDealId = state.round.dealId;
+        this._spawnNewSlips(state.round.slips);
+      } else {
+        this._syncSlips(state.round.slips, state.players);
+      }
+    }
+
+    // Aspect-aware camera choreography across phones, tablets, laptops & TVs
+    if (prevPhase !== state.phase) {
+      const k = this._aspectScale();
+      const seatBoost = state.players.length > 10 ? 1.12 : 1.0;
+      const s = k * seatBoost;
+
+      if (state.phase === 'LOBBY') {
+        this.autoOrbit = true;
+        this._setCameraTarget(new THREE.Vector3(0, 7.6 * s, 12.2 * s), new THREE.Vector3(0, 0.2, 0));
+      } else if (state.phase === 'PICKING') {
+        this.autoOrbit = false;
+        this._setCameraTarget(new THREE.Vector3(0, 10.2 * s, 10.8 * s), new THREE.Vector3(0, 0.15, 0));
+      } else if (state.phase === 'DISCUSSION') {
+        this.autoOrbit = false;
+        this._focusFromSeat(state.youId, 11.4 * s, 6.4 * s);
+      } else if (state.phase === 'REVEAL' || state.phase === 'FINISHED') {
+        this.autoOrbit = false;
+        this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.5, 0));
+        if (revealedResult && prevPhase !== 'REVEAL' && prevPhase !== 'FINISHED') {
+          this.triggerRevealEffect(revealedResult.caught);
+        }
+      }
+    }
+  }
+
+  _aspectScale() {
+    const aspect = this.camera.aspect || 1.33;
+    // Pull back proportionally on narrow portrait viewports so all outer seats & role cards fit inside
+    if (aspect < 0.65) return 1.92;
+    if (aspect < 0.9) return 1.52;
+    if (aspect < 1.2) return 1.22;
+    return 1.0;
+  }
+
+  _setCameraTarget(pos, lookAt) {
+    this.cameraLerp = { pos, lookAt, t: 0 };
+  }
+
+  _focusFromSeat(playerId, distance = 9.5, height = 5.4) {
+    const seat = this.seats.get(playerId);
+    if (!seat) {
+      this._setCameraTarget(new THREE.Vector3(0, height + 1, distance), new THREE.Vector3(0, 0.5, 0));
+      return;
+    }
+    const dir = new THREE.Vector3(seat.basePos.x, 0, seat.basePos.z).normalize();
+    const pos = dir.multiplyScalar(distance).add(new THREE.Vector3(0, height, 0));
+    this._setCameraTarget(pos, new THREE.Vector3(0, 0.6, 0));
+  }
+
+  _syncSeats(players, { showPickedDot = false, revealedResult = null } = {}) {
+    const activeIds = new Set(players.map((p) => p.id));
+
+    // Remove departed seats
+    for (const [id, seat] of this.seats.entries()) {
+      if (!activeIds.has(id)) {
+        this.scene.remove(seat.group);
+        this.seats.delete(id);
+      }
+    }
+
+    const total = Math.max(1, players.length);
+    const radius = total > 10 ? 4.72 : SEAT_RADIUS;
+
+    players.forEach((p, idx) => {
+      const angle = (idx / total) * Math.PI * 2;
+      const x = Math.sin(angle) * radius;
+      const z = Math.cos(angle) * radius;
+
+      let seat = this.seats.get(p.id);
+      if (!seat) {
+        seat = this._createSeat(p);
+        this.scene.add(seat.group);
+        this.seats.set(p.id, seat);
+      }
+
+      seat.basePos.set(x, 0, z);
+      seat.group.position.set(x, 0, z);
+      seat.group.lookAt(0, 0, 0);
+      seat.phaseOffset = idx * 0.7;
+      seat.player = p;
+
+      // Update nameplate sprite texture cleanly
+      const nameTex = createNameplateTexture({
+        name: p.name,
+        score: p.score,
+        isYou: p.id === this.youId,
+        isHost: Boolean(p.isHost),
+        hasPicked: Boolean(p.hasPicked),
+        showPickedDot,
+        policeAnnounced: Boolean(p.policeAnnounced),
+        isBot: Boolean(p.isBot)
+      });
+      if (seat.nameSprite.material.map) seat.nameSprite.material.map.dispose();
+      seat.nameSprite.material.map = nameTex;
+      seat.nameSprite.material.needsUpdate = true;
+
+      // Update revealed role card sprite if round is revealed
+      if (revealedResult && revealedResult.rolesByPlayer?.[p.id]) {
+        const roleId = revealedResult.rolesByPlayer[p.id];
+        const role = ROLE_MAP[roleId];
+        const pts = revealedResult.pointsByPlayer[p.id] ?? 0;
+
+        let badge = null;
+        if (!revealedResult.caught && (roleId === 'police' || roleId === 'thief')) {
+          badge = {
+            text: this.lang === 'ml' ? 'കൈമാറി!' : 'SWAPPED!',
+            bg: '#b83227'
+          };
+        } else if (revealedResult.caught && roleId === 'thief') {
+          badge = {
+            text: this.lang === 'ml' ? 'പിടികൂടി!' : 'CAUGHT!',
+            bg: '#b83227'
+          };
+        } else if (revealedResult.caught && roleId === 'police') {
+          badge = {
+            text: this.lang === 'ml' ? 'വിജയം!' : 'NICE!',
+            bg: '#0f6b5b'
+          };
+        } else if (!revealedResult.caught && revealedResult.accusedId === p.id) {
+          badge = {
+            text: this.lang === 'ml' ? 'നിരപരാധി' : 'INNOCENT',
+            bg: '#5c4128'
+          };
+        }
+
+        const cardTex = createRevealedCardTexture({
+          role,
+          points: pts,
+          lang: this.lang,
+          badge
+        });
+        if (seat.roleSprite.material.map) seat.roleSprite.material.map.dispose();
+        seat.roleSprite.material.map = cardTex;
+        seat.roleSprite.material.needsUpdate = true;
+        seat.roleSprite.visible = true;
+      } else {
+        seat.roleSprite.visible = false;
+      }
+
+      // Highlight ring state
+      const isAccused = revealedResult && revealedResult.accusedId === p.id;
+      const isThiefRevealed = revealedResult && revealedResult.thiefId === p.id;
+      if (isThiefRevealed) {
+        seat.ring.material.color.set('#e04335');
+        seat.ring.material.opacity = 0.9;
+      } else if (isAccused) {
+        seat.ring.material.color.set('#f0cb78');
+        seat.ring.material.opacity = 0.85;
+      } else if (p.policeAnnounced) {
+        seat.ring.material.color.set('#18a088');
+        seat.ring.material.opacity = 0.85;
+      } else if (p.id === this.youId) {
+        seat.ring.material.color.set('#f0cb78');
+        seat.ring.material.opacity = 0.58;
+      } else {
+        seat.ring.material.opacity = 0;
+      }
+    });
+  }
+
+  _createSeat(player) {
+    const avatar = AVATAR_MAP[player.avatarId] || AVATAR_MAP.av1;
+    const group = new THREE.Group();
+
+    // Base pedestal ring on ground/table edge height
+    const stool = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.52, 0.24, 24),
+      new THREE.MeshStandardMaterial({ color: '#4d2b16', roughness: 0.52 })
+    );
+    stool.position.y = -0.18;
+    stool.castShadow = true;
+    stool.receiveShadow = true;
+    group.add(stool);
+
+    // Selection/status brass ring
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.048, 12, 32),
+      new THREE.MeshBasicMaterial({ color: '#f0cb78', transparent: true, opacity: 0 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.05;
+    group.add(ring);
+
+    // Body group (for gentle breathing & hover tilt)
+    const bodyGroup = new THREE.Group();
+    group.add(bodyGroup);
+
+    // Stylized rounded wooden figurine torso wearing player's shirt color
+    const torso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.42, 0.82, 24),
+      new THREE.MeshStandardMaterial({
+        color: avatar.shirt,
+        roughness: 0.55,
+        metalness: 0.04
+      })
+    );
+    torso.position.y = 0.34;
+    torso.castShadow = true;
+    bodyGroup.add(torso);
+
+    // Kasavu shawl shoulder collar accent
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.055, 10, 24),
+      new THREE.MeshStandardMaterial({ color: avatar.accent, roughness: 0.45 })
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.72;
+    bodyGroup.add(collar);
+
+    // Head sphere + crisp painted face disc facing +Z (inward toward the table!)
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.12;
+    bodyGroup.add(headGroup);
+
+    const headSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.37, 28, 22),
+      new THREE.MeshStandardMaterial({ color: avatar.hair, roughness: 0.65 })
+    );
+    headSphere.scale.set(1, 1, 0.68);
+    headSphere.castShadow = true;
+    headGroup.add(headSphere);
+
+    const faceTex = createAvatarFaceTexture(avatar);
+    const facePlate = new THREE.Mesh(
+      new THREE.CircleGeometry(0.35, 32),
+      new THREE.MeshStandardMaterial({
+        map: faceTex,
+        roughness: 0.5,
+        metalness: 0.02
+      })
+    );
+    facePlate.position.z = 0.27;
+    headGroup.add(facePlate);
+
+    // Back-side face medallion sitting proud of the head sphere so orbiting behind players stays crisp
+    const backFacePlate = new THREE.Mesh(
+      new THREE.CircleGeometry(0.33, 32),
+      new THREE.MeshStandardMaterial({
+        map: faceTex,
+        roughness: 0.5
+      })
+    );
+    backFacePlate.rotation.y = Math.PI;
+    backFacePlate.position.z = -0.27;
+    headGroup.add(backFacePlate);
+
+    const backFaceRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.33, 0.024, 10, 32),
+      new THREE.MeshStandardMaterial({ color: '#d4a24c', roughness: 0.3, metalness: 0.8 })
+    );
+    backFaceRim.rotation.y = Math.PI;
+    backFaceRim.position.z = -0.27;
+    headGroup.add(backFaceRim);
+
+    // Brass frame rim around front face
+    const faceRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.35, 0.025, 10, 32),
+      new THREE.MeshStandardMaterial({ color: '#d4a24c', roughness: 0.3, metalness: 0.8 })
+    );
+    faceRim.position.z = 0.27;
+    headGroup.add(faceRim);
+
+    // Nameplate sprite above head
+    const nameSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ transparent: true, depthTest: false })
+    );
+    nameSprite.scale.set(1.75, 0.54, 1);
+    nameSprite.position.y = 1.88;
+    nameSprite.renderOrder = 5;
+    group.add(nameSprite);
+
+    // Revealed role card sprite hovering cleanly above seat on REVEAL
+    const roleSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })
+    );
+    roleSprite.scale.set(1.24, 1.54, 1);
+    roleSprite.position.set(0, 2.55, 0);
+    roleSprite.visible = false;
+    roleSprite.renderOrder = 8;
+    group.add(roleSprite);
+
+    // Generous invisible hit target for easy mobile tapping / desktop clicking
+    const hitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.62, 1.9, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.position.y = 0.85;
+    hitMesh.userData.playerId = player.id;
+    group.add(hitMesh);
+
+    return {
+      playerId: player.id,
+      player,
+      group,
+      bodyGroup,
+      headGroup,
+      ring,
+      nameSprite,
+      roleSprite,
+      hitMesh,
+      basePos: new THREE.Vector3(),
+      phaseOffset: 0
+    };
+  }
+
+  _createSlipMesh(index) {
+    const group = new THREE.Group();
+
+    // Folded cream paper chit body
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.055, 0.42),
+      new THREE.MeshStandardMaterial({
+        map: this.paperTex,
+        roughness: 0.72,
+        metalness: 0.02
+      })
+    );
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+
+    // Slightly lifted folded upper flap for real folded-chit silhouette
+    const flap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.024, 0.21),
+      new THREE.MeshStandardMaterial({
+        color: '#fbf0d8',
+        roughness: 0.75
+      })
+    );
+    flap.position.set(0, 0.04, -0.09);
+    flap.rotation.x = 0.14;
+    flap.castShadow = true;
+    group.add(flap);
+
+    // Tiny vermilion wax seal dot
+    const seal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.065, 0.072, 0.025, 16),
+      new THREE.MeshStandardMaterial({ color: '#b83227', roughness: 0.38 })
+    );
+    seal.position.set(0, 0.048, 0.04);
+    group.add(seal);
+
+    // Generous tap hitbox
+    const hitMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.76, 0.32, 0.62),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.position.y = 0.1;
+    hitMesh.userData.slipIndex = index;
+    group.add(hitMesh);
+
+    return {
+      index,
+      group,
+      base,
+      hitMesh,
+      pickedBy: null,
+      settled: false,
+      velocity: new THREE.Vector3(),
+      spinY: 0,
+      targetPos: new THREE.Vector3(),
+      flyStart: null,
+      flyFrom: null,
+      flyTo: null,
+      delay: 0
+    };
+  }
+
+  _spawnNewSlips(slipsData) {
+    this.clearSlips();
+    slipsData.forEach((s, i) => {
+      const slip = this._createSlipMesh(s.index);
+      // Drop from above the center like hand-tossed chits!
+      const scatterX = (Math.random() - 0.5) * 0.9;
+      const scatterZ = (Math.random() - 0.5) * 0.9;
+      slip.group.position.set(scatterX, 3.8 + i * 0.18, scatterZ);
+      slip.group.rotation.set(Math.random() * 2, Math.random() * Math.PI, Math.random() * 2);
+      slip.targetPos.set(s.pos.x, TABLE_TOP_Y + 0.045, s.pos.z);
+      slip.targetRotY = s.pos.rotY;
+      slip.delay = i * 0.045;
+      slip.t = 0;
+      slip.tossFrom = slip.group.position.clone();
+      slip.settled = false;
+      slip.pickedBy = s.pickedBy;
+
+      this.scene.add(slip.group);
+      this.slips.set(s.index, slip);
+    });
+  }
+
+  _syncSlips(slipsData, players) {
+    slipsData.forEach((s) => {
+      let slip = this.slips.get(s.index);
+      if (!slip) {
+        slip = this._createSlipMesh(s.index);
+        slip.group.position.set(s.pos.x, TABLE_TOP_Y + 0.045, s.pos.z);
+        slip.group.rotation.y = s.pos.rotY;
+        slip.settled = true;
+        this.scene.add(slip.group);
+        this.slips.set(s.index, slip);
+      }
+
+      if (s.pickedBy && slip.pickedBy !== s.pickedBy) {
+        slip.pickedBy = s.pickedBy;
+        slip.settled = true;
+        const seat = this.seats.get(s.pickedBy);
+        if (seat) {
+          const dir = new THREE.Vector3(seat.basePos.x, 0, seat.basePos.z).normalize();
+          const dest = dir.multiplyScalar(2.65).add(new THREE.Vector3(0, TABLE_TOP_Y + 0.06, 0));
+          slip.flyStart = performance.now();
+          slip.flyFrom = slip.group.position.clone();
+          slip.flyTo = dest;
+        }
+      }
+    });
+
+    // If players array changed size in a weird edge case, keep clean
+    void players;
+  }
+
+  clearSlips() {
+    for (const s of this.slips.values()) {
+      this.scene.remove(s.group);
+    }
+    this.slips.clear();
+  }
+
+  clearSeats() {
+    for (const s of this.seats.values()) {
+      this.scene.remove(s.group);
+    }
+    this.seats.clear();
+  }
+
+  triggerRevealEffect(caught) {
+    const colors = caught
+      ? ['#c28d2c', '#1c3642', '#2a6144', '#f8f1e2', '#e2b659']
+      : ['#b3452c', '#8f301b', '#3a2618', '#c28d2c'];
+
+    const count = caught ? 90 : 48;
+    const geo = new THREE.PlaneGeometry(0.16, 0.22);
+
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: colors[i % colors.length],
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(
+        (Math.random() - 0.5) * 2.2,
+        1.8 + Math.random() * 1.5,
+        (Math.random() - 0.5) * 2.2
+      );
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 4.5,
+          2.8 + Math.random() * 4.2,
+          (Math.random() - 0.5) * 4.5
+        ),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 8,
+          (Math.random() - 0.5) * 8,
+          (Math.random() - 0.5) * 8
+        ),
+        life: 2.6 + Math.random() * 1.0
+      });
+    }
+  }
+
+  _animate = () => {
+    this.rafId = requestAnimationFrame(this._animate);
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    // Gentle camera orbit on home & lobby screens (aspect-aware for portrait phones)
+    if (this.autoOrbit) {
+      const k = this._aspectScale();
+      const speed = this.phase === 'HOME' ? 0.14 : 0.10;
+      const dist = (this.phase === 'HOME' ? 11.2 : 12.2) * k;
+      const height = (this.phase === 'HOME' ? 6.8 : 7.4) * Math.min(k, 1.35);
+      const a = elapsed * speed;
+      this.camera.position.set(Math.sin(a) * dist, height, Math.cos(a) * dist);
+      this.camera.lookAt(0, 0.35, 0);
+    } else if (this.cameraLerp) {
+      this.cameraLerp.t = Math.min(1, this.cameraLerp.t + dt * 1.8);
+      const ease = 1 - Math.pow(1 - this.cameraLerp.t, 3);
+      this.camera.position.lerp(this.cameraLerp.pos, ease * 0.14);
+      this.controls.target.lerp(this.cameraLerp.lookAt, ease * 0.14);
+      if (this.cameraLerp.t >= 1) this.cameraLerp = null;
+    }
+
+    // Animate seats (subtle breathing + hover reaction when Police hunts)
+    for (const seat of this.seats.values()) {
+      const bob = Math.sin(elapsed * 2.1 + seat.phaseOffset) * 0.035;
+      seat.bodyGroup.position.y = bob;
+
+      const isHovered = this.hoveredSeatId === seat.playerId && this.interactiveMode === 'hunt';
+      const targetScale = isHovered ? 1.16 : 1.0;
+      seat.headGroup.scale.lerp(
+        new THREE.Vector3(targetScale, targetScale, targetScale),
+        0.18
+      );
+      if (isHovered) {
+        seat.ring.material.color.set('#e04335');
+        seat.ring.material.opacity = 0.9;
+      } else if (this.interactiveMode === 'hunt' && seat.playerId !== this.youId) {
+        seat.ring.material.color.set('#f0cb78');
+        seat.ring.material.opacity = 0.3 + Math.sin(elapsed * 3.5 + seat.phaseOffset) * 0.15;
+      }
+    }
+
+    // Animate slips (toss physics, hover lift, fly to player seat)
+    const now = performance.now();
+    for (const slip of this.slips.values()) {
+      if (!slip.settled && slip.tossFrom) {
+        if (slip.delay > 0) {
+          slip.delay -= dt;
+          continue;
+        }
+        slip.t = Math.min(1, slip.t + dt * 1.45);
+        const p = slip.t;
+        // Parabolic toss + gentle bounce settle
+        const bounce = p < 0.78
+          ? Math.pow(1 - p / 0.78, 2) * 3.8
+          : Math.sin(((p - 0.78) / 0.22) * Math.PI) * 0.28;
+
+        slip.group.position.x = THREE.MathUtils.lerp(slip.tossFrom.x, slip.targetPos.x, p);
+        slip.group.position.z = THREE.MathUtils.lerp(slip.tossFrom.z, slip.targetPos.z, p);
+        slip.group.position.y = slip.targetPos.y + bounce;
+
+        slip.group.rotation.x = THREE.MathUtils.lerp(1.4, 0, Math.min(1, p * 1.15));
+        slip.group.rotation.z = THREE.MathUtils.lerp(0.9, 0, Math.min(1, p * 1.15));
+        slip.group.rotation.y = THREE.MathUtils.lerp(0, slip.targetRotY, p);
+
+        if (p >= 1) {
+          slip.settled = true;
+          slip.group.rotation.set(0, slip.targetRotY, 0);
+        }
+      } else if (slip.flyStart) {
+        const fp = Math.min(1, (now - slip.flyStart) / 480);
+        const ease = 1 - Math.pow(1 - fp, 3);
+        slip.group.position.lerpVectors(slip.flyFrom, slip.flyTo, ease);
+        slip.group.position.y += Math.sin(fp * Math.PI) * 1.15;
+        slip.group.rotation.y += dt * 7;
+        if (fp >= 1) {
+          slip.flyStart = null;
+          slip.group.position.copy(slip.flyTo);
+        }
+      } else if (this.interactiveMode === 'pick' && !slip.pickedBy && slip.settled) {
+        const isHov = this.hoveredSlipIndex === slip.index;
+        const targetY = TABLE_TOP_Y + (isHov ? 0.28 : 0.055 + Math.sin(elapsed * 2.6 + slip.index) * 0.015);
+        slip.group.position.y = THREE.MathUtils.lerp(slip.group.position.y, targetY, 0.22);
+        const s = isHov ? 1.18 : 1.0;
+        slip.group.scale.lerp(new THREE.Vector3(s, s, s), 0.22);
+      }
+    }
+
+    // Animate particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      pt.vel.y -= 7.2 * dt;
+      pt.mesh.position.addScaledVector(pt.vel, dt);
+      pt.mesh.rotation.x += pt.rotVel.x * dt;
+      pt.mesh.rotation.y += pt.rotVel.y * dt;
+      pt.mesh.rotation.z += pt.rotVel.z * dt;
+      if (pt.life <= 0) {
+        this.scene.remove(pt.mesh);
+        pt.mesh.material.dispose();
+        this.particles.splice(i, 1);
+      }
+    }
+
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose() {
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('resize', this._onResize);
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

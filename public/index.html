@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>കള്ളനും പോലീസും — Kallanum Polisum 3D</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231c3642' stroke='%23c28d2c' stroke-width='4'/%3E%3Cpath d='M16 44L20 24L32 32L44 24L48 44H16Z' fill='%23c28d2c'/%3E%3C/svg%3E" />
+  <meta name="description" content="Free 3D local Wi-Fi multiplayer party game Kallanum Polisum (കള്ളനും പോലീസും) for up to 15 players." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Manjari:wght@400;700&family=Manrope:wght@500;600;700;800&family=Noto+Sans+Malayalam:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Minimal SVG Icon Sprite Sheet (zero button emojis, crisp at all DPIs) -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="i-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 18l2-11 4.5 4L12 5l2.5 6L19 7l2 11H3z"/>
+        <path d="M4 21h16"/>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14"/>
+      </symbol>
+      <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="8" cy="12" r="4"/>
+        <path d="M12 12h9M18 12v3M21 12v2"/>
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="11" height="11" rx="2"/>
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/>
+        <path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4h-1"/>
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/>
+        <circle cx="10" cy="8" r="3.5"/>
+        <path d="M20 20v-1.2a3 3 0 0 0-2-2.8M15.5 4.8a3.2 3.2 0 0 1 0 6.2"/>
+      </symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4"/>
+        <path d="M6 4h12v5a6 6 0 0 1-12 0V4z"/>
+        <path d="M12 15v4M8 21h8"/>
+      </symbol>
+      <symbol id="i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6"/>
+        <path d="M6 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2"/>
+        <path d="M9 9h6M9 13h6M9 17h4"/>
+      </symbol>
+      <symbol id="i-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.5a9 9 0 0 1 0 13"/>
+      </symbol>
+      <symbol id="i-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 5L6 9H3v6h3l5 4V5z"/>
+        <path d="M22 9l-6 6M16 9l6 6"/>
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M18 6L6 18M6 6l12 12"/>
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h16M4 12h16M4 17h16"/>
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+        <path d="M21 3v6h-6"/>
+      </symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z"/>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/>
+        <path d="M9.5 12l1.8 1.8 3.7-3.8"/>
+      </symbol>
+      <symbol id="i-megaphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 11v2a2 2 0 0 0 2 2h2l3 4h2l-1-4h2l7 3V6l-7 3H5a2 2 0 0 0-2 2z"/>
+      </symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5M11 6l-6 6 6 6"/>
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="7 5 19 12 7 19 7 5"/>
+      </symbol>
+      <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2"/>
+        <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8"/>
+        <circle cx="16" cy="7" r="2"/>
+        <circle cx="10" cy="17" r="2"/>
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 9l6 6 6-6"/>
+      </symbol>
+      <symbol id="i-chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 15l6-6 6 6"/>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12l5 5L19 7"/>
+      </symbol>
+      <symbol id="i-leave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <path d="M16 17l5-5-5-5M21 12H9"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- Full-screen 3D Table Canvas -->
+  <div id="scene-container" aria-hidden="true"></div>
+
+  <!-- Top Navigation Bar (Clean, matte cardstock, safe-area aware) -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg class="icon"><use href="#i-crown"/></svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-title" id="topbar-title">Kallanum Polisum</span>
+        <span class="brand-sub" id="topbar-sub">കള്ളനും പോലീസും</span>
+      </div>
+    </div>
+
+    <div class="topbar-meta" id="topbar-meta" hidden>
+      <div class="meta-chip code-chip" id="hud-room-code-chip" title="Room code">
+        <span class="chip-label" id="hud-code-label">CODE</span>
+        <strong id="hud-room-code" class="tabular">----</strong>
+      </div>
+      <div class="meta-chip round-chip" id="hud-round-chip" hidden>
+        <span id="hud-round-text" class="tabular">Round 1 / 10</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <!-- Language Switcher: English / Malayalam -->
+      <div class="lang-switch" role="group" aria-label="Language selection">
+        <button type="button" class="lang-btn active" id="lang-en" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" id="lang-ml" data-lang="ml">മലയാളം</button>
+      </div>
+
+      <!-- Desktop quick action icons -->
+      <div class="desktop-actions">
+        <button type="button" class="icon-btn" id="btn-players" hidden title="Players status" aria-label="Players status">
+          <svg class="icon"><use href="#i-users"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-scoreboard" hidden title="Scoreboard" aria-label="Scoreboard">
+          <svg class="icon"><use href="#i-trophy"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-roles" title="Role Hierarchy" aria-label="Role Hierarchy">
+          <svg class="icon"><use href="#i-scroll"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-sound" title="Toggle sound" aria-label="Toggle sound">
+          <svg class="icon" id="sound-icon-svg"><use href="#i-sound-on"/></svg>
+        </button>
+        <button type="button" class="icon-btn danger-subtle" id="btn-leave" hidden title="Leave room" aria-label="Leave room">
+          <svg class="icon"><use href="#i-leave"/></svg>
+        </button>
+      </div>
+
+      <!-- Mobile compact overflow menu toggle -->
+      <button type="button" class="icon-btn mobile-menu-btn" id="btn-mobile-menu" title="Menu" aria-label="Open menu">
+        <svg class="icon"><use href="#i-menu"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Dropdown Menu -->
+  <div class="mobile-menu card" id="mobile-menu" hidden>
+    <div class="mobile-menu-meta" id="mobile-menu-meta" hidden>
+      <span class="chip-label">CODE</span>
+      <strong id="mobile-menu-code" class="tabular">----</strong>
+      <span class="sep-dot">•</span>
+      <span id="mobile-menu-round" class="tabular"></span>
+    </div>
+    <button type="button" class="menu-item" id="mm-players" hidden>
+      <svg class="icon"><use href="#i-users"/></svg>
+      <span id="lbl-mm-players">Players</span>
+    </button>
+    <button type="button" class="menu-item" id="mm-scoreboard" hidden>
+      <svg class="icon"><use href="#i-trophy"/></svg>
+      <span id="lbl-mm-scoreboard">Scoreboard</span>
+    </button>
+    <button type="button" class="menu-item" id="mm-roles">
+      <svg class="icon"><use href="#i-scroll"/></svg>
+      <span id="lbl-mm-roles">Role Hierarchy</span>
+    </button>
+    <button type="button" class="menu-item" id="mm-sound">
+      <svg class="icon" id="mm-sound-svg"><use href="#i-sound-on"/></svg>
+      <span id="lbl-mm-sound">Sound On</span>
+    </button>
+    <button type="button" class="menu-item menu-danger" id="mm-leave" hidden>
+      <svg class="icon"><use href="#i-leave"/></svg>
+      <span id="lbl-mm-leave">Leave</span>
+    </button>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- HOME / LANDING VIEW -->
+  <main id="view-home" class="overlay-center">
+    <section class="card hero-card">
+      <div class="hero-crest" aria-hidden="true">
+        <span class="crest-rule"></span>
+        <svg class="icon crest-icon"><use href="#i-crown"/></svg>
+        <span class="crest-rule"></span>
+      </div>
+      <div class="hero-header">
+        <h1 class="hero-title" id="home-title">Kallanum Polisum</h1>
+        <p class="hero-subtitle" id="home-subtitle">കള്ളനും പോലീസും</p>
+        <p class="hero-tagline" id="home-tagline">
+          Toss the chits, find the thief, rule the table — free local party game for up to 15 players.
+        </p>
+      </div>
+
+      <div id="home-landing-actions" class="home-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-open-create">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          <span id="lbl-create-room">Create Room</span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-lg" id="btn-open-join">
+          <svg class="icon"><use href="#i-key"/></svg>
+          <span id="lbl-join-room">Join Room</span>
+        </button>
+        <div class="lan-caption">
+          <span class="dot-online"></span>
+          <span id="lbl-lan-note">100% Free Local Wi-Fi Mode</span>
+          <span class="sep">•</span>
+          <span id="lbl-offline-ready">No internet or account needed.</span>
+        </div>
+      </div>
+
+      <!-- Create / Join Form -->
+      <form id="home-form" class="home-form" hidden>
+        <div class="form-row">
+          <label for="input-name" id="lbl-your-name">Your Name</label>
+          <input type="text" id="input-name" maxlength="18" autocomplete="off" placeholder="Enter your nickname" required />
+        </div>
+
+        <div class="form-row" id="row-room-code" hidden>
+          <label for="input-code" id="lbl-room-code">Room Code</label>
+          <input
+            type="text"
+            id="input-code"
+            inputmode="numeric"
+            pattern="[0-9]{4,5}"
+            maxlength="5"
+            autocomplete="off"
+            placeholder="4-digit code"
+            class="code-input tabular"
+          />
+        </div>
+
+        <div class="form-row">
+          <label id="lbl-choose-avatar">Choose Your Face</label>
+          <div id="avatar-picker" class="avatar-grid"></div>
+        </div>
+
+        <div class="form-error" id="home-error" hidden></div>
+
+        <div class="form-buttons">
+          <button type="button" class="btn btn-ghost" id="btn-form-back">
+            <svg class="icon"><use href="#i-arrow-left"/></svg>
+            <span id="lbl-back">Back</span>
+          </button>
+          <button type="submit" class="btn btn-primary btn-lg" id="btn-form-submit">
+            <span id="lbl-form-submit">Start New Room</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- LOBBY VIEW (Side panels on desktop/tablet, compact tabbed card on mobile!) -->
+  <section id="view-lobby" class="lobby-layout" hidden>
+    <!-- Mobile Lobby Tab Switcher -->
+    <div class="lobby-mobile-tabs" role="tablist" aria-label="Lobby sections">
+      <button type="button" class="lobby-tab active" data-tab="players" id="tab-lobby-players" role="tab" aria-selected="true">
+        <svg class="icon"><use href="#i-users"/></svg>
+        <span id="lbl-tab-players">Players</span>
+        <span class="tab-count tabular" id="tab-players-count">1</span>
+      </button>
+      <button type="button" class="lobby-tab" data-tab="settings" id="tab-lobby-settings" role="tab" aria-selected="false">
+        <svg class="icon"><use href="#i-sliders"/></svg>
+        <span id="lbl-tab-settings">Settings</span>
+      </button>
+    </div>
+
+    <div class="card lobby-panel lobby-left active-tab" id="lobby-panel-players">
+      <div class="panel-head">
+        <h2 id="lbl-lobby-title">Waiting Lobby</h2>
+        <span class="count-pill tabular" id="lobby-count">1 / 15</span>
+      </div>
+
+      <div class="share-box">
+        <p class="share-hint" id="lbl-share-hint">Share this code or scan QR on the same Wi-Fi:</p>
+        <div class="share-main">
+          <div class="big-code tabular" id="lobby-code">----</div>
+          <div class="share-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-link">
+              <svg class="icon"><use href="#i-copy"/></svg>
+              <span id="lbl-copy-link">Copy Link</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-show-qr">
+              <svg class="icon"><use href="#i-qr"/></svg>
+              <span id="lbl-open-qr">Show QR</span>
+            </button>
+          </div>
+        </div>
+        <div class="lan-url" id="lobby-lan-url">http://localhost:3000</div>
+      </div>
+
+      <div class="players-header">
+        <h3 id="lbl-players">Players</h3>
+        <div class="bot-controls" id="lobby-bot-controls" hidden>
+          <button type="button" class="btn btn-ghost btn-xs" id="btn-add-bot">
+            <svg class="icon icon-sm"><use href="#i-plus"/></svg>
+            <span id="lbl-add-bot">Add Test Bot</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btn-remove-bots" hidden>
+            <span id="lbl-remove-bots">Clear Bots</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="lobby-players" class="players-list"></div>
+
+      <!-- Mobile start shortcut inside Players tab so host doesn't need to switch tabs to start -->
+      <div class="lobby-footer mobile-only-footer">
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-start-game-mobile" hidden>
+          <svg class="icon"><use href="#i-play"/></svg>
+          <span id="lbl-start-game-mobile">Start Game</span>
+        </button>
+        <p class="helper-text" id="lobby-status-hint-mobile"></p>
+      </div>
+    </div>
+
+    <div class="card lobby-panel lobby-right" id="lobby-panel-settings">
+      <div class="panel-head">
+        <h2 id="lbl-settings">Game Settings</h2>
+      </div>
+
+      <div class="settings-list" id="settings-form">
+        <div class="setting-item">
+          <label for="sel-rounds" id="lbl-rounds">Rounds</label>
+          <select id="sel-rounds" class="tabular">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="5">5</option>
+            <option value="7">7</option>
+            <option value="10" selected>10</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <label id="lbl-pick-mode">Slip Picking</label>
+          <div class="segmented" id="seg-pick-mode">
+            <button type="button" data-value="manual" class="active" id="btn-mode-manual">Manual 3D Pick</button>
+            <button type="button" data-value="auto" id="btn-mode-auto">Auto-Assign</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <label id="lbl-police-pts">Police Points</label>
+          <div class="segmented" id="seg-police-mode">
+            <button type="button" data-value="fixed" class="active" id="btn-police-fixed">Fixed</button>
+            <button type="button" data-value="random" id="btn-police-random">Random (100–200)</button>
+          </div>
+          <div class="range-row" id="row-police-value">
+            <input type="range" id="range-police-value" min="100" max="200" step="10" value="150" />
+            <strong id="val-police-points" class="tabular">150</strong>
+          </div>
+        </div>
+
+        <div class="setting-item" id="row-auto-timer">
+          <label for="sel-timer" id="lbl-auto-timer">Auto-Pick Fallback</label>
+          <select id="sel-timer">
+            <option value="0" id="opt-timer-off">Off</option>
+            <option value="30">30s</option>
+            <option value="60">60s</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="lobby-roles-preview">
+        <h3 id="lbl-roles-in-play">Roles in This Match</h3>
+        <div id="lobby-roles-chips" class="roles-chips"></div>
+      </div>
+
+      <div class="lobby-footer desktop-only-footer">
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-start-game" hidden>
+          <svg class="icon"><use href="#i-play"/></svg>
+          <span id="lbl-start-game">Start Game</span>
+        </button>
+        <p class="helper-text" id="lobby-status-hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- IN-GAME HUD (PICKING / DISCUSSION) -->
+  <section id="view-game" class="game-hud" hidden>
+    <!-- Top floating status banner -->
+    <div class="status-banner" id="status-banner">
+      <div class="status-content">
+        <strong id="status-title">Pick Your Paper Slip!</strong>
+        <span id="status-hint">Tap any folded paper slip on the table.</span>
+      </div>
+      <div class="status-extra tabular" id="status-extra"></div>
+    </div>
+
+    <!-- Bottom dock area -->
+    <div class="hud-bottom">
+      <!-- Police action bar (ONLY visible to actual Police during DISCUSSION) -->
+      <div class="police-bar card" id="police-bar" hidden>
+        <div class="police-bar-top">
+          <div class="police-badge-line">
+            <span class="police-emblem" aria-hidden="true">
+              <svg class="icon"><use href="#i-shield"/></svg>
+            </span>
+            <div>
+              <strong id="lbl-police-title">You are the Police!</strong>
+              <span id="lbl-police-hint">Tell everyone you are the Police, then tap a player’s face to arrest the Thief.</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-announce-police">
+            <svg class="icon icon-sm"><use href="#i-megaphone"/></svg>
+            <span id="lbl-announce-police">Announce I’m Police</span>
+          </button>
+        </div>
+        <div class="suspect-strip-label" id="lbl-quick-suspect">Tap a face to arrest:</div>
+        <div class="suspect-strip" id="suspect-strip"></div>
+      </div>
+
+      <!-- Secret Role Peek Card (private to each player) -->
+      <div class="my-role-dock" id="my-role-dock" hidden>
+        <div class="secret-card" id="secret-card">
+          <button type="button" class="secret-toggle" id="btn-toggle-secret">
+            <span class="secret-emoji" id="secret-emoji">
+              <svg class="icon"><use href="#i-lock"/></svg>
+            </span>
+            <div class="secret-info">
+              <small id="lbl-your-secret">Your Secret Role</small>
+              <strong id="secret-role-name">•••••</strong>
+            </div>
+            <span class="secret-pts tabular" id="secret-role-pts">?</span>
+            <span class="secret-pill" id="lbl-peek-toggle">Peek</span>
+          </button>
+          <p class="secret-tip" id="secret-tip" hidden></p>
+        </div>
+      </div>
+
+      <!-- Host floating helper actions -->
+      <div class="host-mini-bar" id="host-mini-bar" hidden>
+        <button type="button" class="btn btn-secondary btn-xs" id="btn-auto-pick-remaining" hidden>
+          <svg class="icon icon-sm"><use href="#i-bolt"/></svg>
+          <span id="lbl-auto-pick-remaining">Auto-Pick Remaining</span>
+        </button>
+        <button type="button" class="btn btn-card btn-xs" id="btn-redeal" hidden>
+          <svg class="icon icon-sm"><use href="#i-refresh"/></svg>
+          <span id="lbl-redeal">Re-deal Round</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROUND REVEAL COLLAPSIBLE BOTTOM SHEET -->
+  <section id="view-reveal" class="reveal-drawer card" hidden>
+    <button type="button" class="sheet-handle-btn" id="btn-reveal-collapse" aria-expanded="true" aria-label="Toggle reveal table">
+      <span class="sheet-handle-bar"></span>
+      <svg class="icon icon-sm" id="reveal-collapse-icon"><use href="#i-chevron-down"/></svg>
+    </button>
+
+    <div class="reveal-head" id="reveal-head">
+      <div class="reveal-badge-icon" id="reveal-icon" aria-hidden="true">
+        <svg class="icon"><use href="#i-shield"/></svg>
+      </div>
+      <div class="reveal-copy">
+        <h2 id="reveal-title">Thief Caught!</h2>
+        <p id="reveal-subtitle"></p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-reveal-scoreboard">
+        <svg class="icon icon-sm"><use href="#i-trophy"/></svg>
+        <span id="lbl-reveal-scoreboard">Scoreboard</span>
+      </button>
+    </div>
+
+    <div class="reveal-body" id="reveal-body">
+      <div class="reveal-table-wrap">
+        <table class="mini-standings" id="reveal-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th id="th-rev-player">Player</th>
+              <th id="th-rev-role">Role</th>
+              <th id="th-rev-round">This Round</th>
+              <th id="th-rev-total">Total</th>
+            </tr>
+          </thead>
+          <tbody id="reveal-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="reveal-footer">
+      <button type="button" class="btn btn-primary btn-lg" id="btn-next-round" hidden>
+        <span id="lbl-next-round">Next Round</span>
+        <svg class="icon"><use href="#i-arrow-right"/></svg>
+      </button>
+      <p class="helper-text" id="reveal-wait-text" hidden></p>
+    </div>
+  </section>
+
+  <!-- FINAL WINNER PODIUM MODAL -->
+  <section id="view-finished" class="modal-backdrop" hidden>
+    <div class="card podium-card">
+      <div class="podium-header">
+        <div class="crown-burst" aria-hidden="true">
+          <svg class="icon"><use href="#i-trophy"/></svg>
+        </div>
+        <h2 id="lbl-final-winner">Champion!</h2>
+        <p class="winner-name" id="winner-name">—</p>
+        <span class="winner-score tabular" id="winner-score">0 pts</span>
+      </div>
+
+      <div class="podium-top3" id="podium-top3"></div>
+
+      <div class="table-scroll">
+        <table class="score-table" id="final-table">
+          <thead id="final-thead"></thead>
+          <tbody id="final-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="podium-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-play-again" hidden>
+          <svg class="icon"><use href="#i-refresh"/></svg>
+          <span id="lbl-play-again">Play Again</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-finished-leave">
+          <span id="lbl-finished-leave">Leave</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE PLAYER STATUS DRAWER / MODAL (for checking who picked during rounds!) -->
+  <div id="modal-players" class="modal-backdrop" hidden>
+    <div class="card modal-card modal-compact">
+      <div class="modal-head">
+        <h2 id="lbl-players-modal-title">Players Status</h2>
+        <button type="button" class="icon-btn" id="btn-close-players" aria-label="Close">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="players-status-summary" id="players-status-summary"></div>
+      <div class="players-list modal-players-list" id="modal-players-list"></div>
+    </div>
+  </div>
+
+  <!-- ARREST CONFIRMATION MODAL -->
+  <div id="modal-accuse" class="modal-backdrop" hidden>
+    <div class="card confirm-card">
+      <div class="confirm-avatar" id="accuse-avatar"></div>
+      <h3 id="lbl-accuse-title">Arrest Suspect?</h3>
+      <p id="accuse-message"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-ghost" id="btn-accuse-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger btn-lg" id="btn-accuse-confirm">Confirm Arrest</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCOREBOARD MODAL -->
+  <div id="modal-scoreboard" class="modal-backdrop" hidden>
+    <div class="card modal-card">
+      <div class="modal-head">
+        <h2 id="lbl-sb-title">Scoreboard</h2>
+        <button type="button" class="icon-btn" id="btn-close-scoreboard" aria-label="Close">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="table-scroll">
+        <table class="score-table" id="sb-table">
+          <thead id="sb-thead"></thead>
+          <tbody id="sb-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROLES & RULES MODAL -->
+  <div id="modal-roles" class="modal-backdrop" hidden>
+    <div class="card modal-card">
+      <div class="modal-head">
+        <h2 id="lbl-roles-modal-title">Role Hierarchy</h2>
+        <button type="button" class="icon-btn" id="btn-close-roles" aria-label="Close">
+          <svg class="icon"><use href="#i-close"/></svg>
+        </button>
+      </div>
+      <div class="roles-grid" id="modal-roles-grid"></div>
+      <div class="rules-section">
+        <h3 id="lbl-rules-title">How to Play</h3>
+        <ol id="rules-list" class="rules-list"></ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR CODE MODAL -->
+  <div id="modal-qr" class="modal-backdrop" hidden>
+    <div class="card confirm-card qr-card">
+      <h3 id="lbl-qr-title">Scan to Join</h3>
+      <div class="qr-frame" id="qr-frame"></div>
+      <div class="big-code qr-code-num tabular" id="qr-room-code">----</div>
+      <p class="lan-url" id="qr-url-text"></p>
+      <button type="button" class="btn btn-secondary" id="btn-close-qr">Close</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
