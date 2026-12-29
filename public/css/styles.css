@@ -1546,7 +1546,7 @@ html, body {
 /* Roles Modal */
 .roles-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
   gap: 8px;
   padding-bottom: 10px;
 }
@@ -1559,18 +1559,21 @@ html, body {
   border-radius: var(--r-md);
   background: var(--surface-soft);
   border: 2px solid var(--rule);
+  min-width: 0;
 }
 
-.role-card-item .r-emoji { font-size: 23px; }
-.role-card-item .r-meta { display: flex; flex-direction: column; line-height: 1.2; }
-.role-card-item strong { font-size: 13.5px; }
-.role-card-item span { font-size: 11px; color: var(--ink-muted); font-weight: 700; }
+.role-card-item .r-emoji { font-size: 23px; flex-shrink: 0; }
+.role-card-item .r-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; flex: 1; }
+.role-card-item strong { font-size: 13.5px; overflow-wrap: anywhere; }
+.role-card-item span { font-size: 11px; color: var(--ink-muted); font-weight: 700; overflow-wrap: anywhere; }
 .role-card-item .r-pts {
   margin-left: auto;
   font-weight: 900;
   font-size: 13px;
   color: var(--ludo-blue);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .rules-section {
