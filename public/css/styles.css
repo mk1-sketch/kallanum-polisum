@@ -2278,3 +2278,396 @@ html[lang="ml"] .status-content span {
   }
 }
 
+/* =====================================================================
+   Urgent Countdown Timer Badge
+   ===================================================================== */
+.status-banner.crowd-alert {
+  background: linear-gradient(180deg, #ffea8a, #ffd23f);
+  border-color: var(--border);
+}
+
+.status-extra.urgent {
+  background: var(--ludo-red);
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  border: 2px solid var(--border);
+  animation: timerPulse 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes timerPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.08); }
+}
+
+/* =====================================================================
+   Crowd Secret Vote Bar
+   ===================================================================== */
+.crowd-bar {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 780px;
+  padding: 12px 14px;
+  background: #fffdf5;
+  border-color: var(--border);
+}
+
+.crowd-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.crowd-badge-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.crowd-emblem {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--ludo-yellow-top), var(--ludo-yellow));
+  color: var(--ink);
+  border: 2px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.crowd-badge-line strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  color: var(--ink);
+}
+
+.crowd-badge-line span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.crowd-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.crowd-progress {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ludo-blue);
+  color: #fff;
+  border: 2px solid var(--border);
+  white-space: nowrap;
+}
+
+.crowd-chip.police-pick {
+  background: var(--ludo-red-soft);
+  border-color: var(--ludo-red);
+}
+
+.crowd-chip .mini-flag {
+  color: var(--ludo-red);
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+.crowd-status-note {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 2px dashed var(--border);
+  background: var(--ludo-yellow-soft);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* =====================================================================
+   Dramatic Spotlight & Drumroll Verdict Overlay
+   ===================================================================== */
+.spotlight-overlay {
+  position: fixed;
+  top: calc(74px + var(--sat));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  width: min(92vw, 440px);
+  display: flex;
+  justify-content: center;
+}
+
+.spotlight-pill {
+  background: rgba(12, 34, 64, 0.94);
+  border: 3px solid #ffd64f;
+  border-radius: 22px;
+  padding: 12px 24px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  min-width: 240px;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.spotlight-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd64f;
+}
+
+.spotlight-name {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 5vw, 30px);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.spotlight-verdict {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  border: 2.5px solid #fff;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  animation: verdictPop 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.spotlight-pill.verdict-caught {
+  border-color: #ff5f52;
+  background: rgba(128, 16, 16, 0.95);
+}
+
+.spotlight-pill.verdict-caught .spotlight-verdict {
+  background: #e53935;
+  color: #fff;
+}
+
+.spotlight-pill.verdict-innocent {
+  border-color: #57e396;
+  background: rgba(13, 82, 46, 0.95);
+}
+
+.spotlight-pill.verdict-innocent .spotlight-verdict {
+  background: #2ca045;
+  color: #fff;
+}
+
+@keyframes verdictPop {
+  from { transform: scale(0.5); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* =====================================================================
+   Reveal Bonus & Crowd Vote Pills
+   ===================================================================== */
+.bonus-tag {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--ludo-blue);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.vote-count-pill {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ludo-yellow-soft);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   End-of-Game Fun Match Awards Grid
+   ===================================================================== */
+.awards-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.awards-section h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  text-align: center;
+  color: var(--ludo-blue);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.awards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.award-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(18, 38, 63, 0.16);
+  min-width: 0;
+}
+
+.award-blue { background: var(--ludo-blue-soft); }
+.award-red { background: var(--ludo-red-soft); }
+.award-yellow { background: var(--ludo-yellow-soft); }
+.award-green { background: #e6f6e9; }
+.award-purple { background: #f3e8fc; }
+.award-orange { background: #fff0e0; }
+
+.award-icon {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.award-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.award-body strong {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.award-body small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.award-winner-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.award-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--border);
+  flex-shrink: 0;
+}
+
+.award-winner-name {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.award-stat {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .crowd-bar {
+    padding: 9px 11px;
+  }
+  .crowd-badge-line strong {
+    font-size: 14.5px;
+  }
+  .crowd-bar-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .crowd-meta-right {
+    justify-content: space-between;
+  }
+  .awards-grid {
+    grid-template-columns: 1fr;
+  }
+  .podium-card {
+    padding: 14px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  .podium-card > * {
+    flex-shrink: 0;
+  }
+  .podium-card .table-scroll {
+    min-height: 110px;
+    max-height: 220px;
+  }
+  html[lang="ml"] .spotlight-name {
+    font-size: 20px;
+  }
+  html[lang="ml"] .spotlight-verdict {
+    font-size: 15px;
+  }
+}
+
+.podium-card {
+  overflow-y: auto;
+}
+.podium-card > * {
+  flex-shrink: 0;
+}
+.podium-card .table-scroll {
+  max-height: 260px;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .crowd-bar {
+    max-width: 480px;
+    padding: 8px 10px;
+  }
+  .spotlight-overlay {
+    top: calc(54px + var(--sat));
+  }
+}
+
+

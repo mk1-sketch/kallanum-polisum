@@ -18,6 +18,8 @@ let secretVisible = true;
 let lastDealId = null;
 let pendingAccuseId = null;
 let countdownTimer = null;
+let lastTickSec = null;
+let spotlightVerdictTimer = null;
 let revealCollapsed = false;
 let lobbyTab = 'players';
 
@@ -166,6 +168,8 @@ function applyTranslations() {
   $('btn-police-random').textContent = t(lang, 'policeRandom');
   $('lbl-auto-timer').textContent = t(lang, 'autoTimerLabel');
   $('opt-timer-off').textContent = t(lang, 'timerOff');
+  $('lbl-accusation-timer').textContent = t(lang, 'accusationTimerLabel');
+  $('opt-accuse-timer-off').textContent = t(lang, 'timerOff');
   $('lbl-roles-in-play').textContent = t(lang, 'rolesInPlay');
   $('lbl-start-game').textContent = t(lang, 'startGame');
   $('lbl-start-game-mobile').textContent = t(lang, 'startGame');
@@ -181,6 +185,9 @@ function applyTranslations() {
   $('lbl-police-title').textContent = t(lang, 'policeActionTitle');
   $('lbl-police-hint').textContent = t(lang, 'policeActionHint');
   $('lbl-quick-suspect').textContent = t(lang, 'quickPickSuspect');
+  $('lbl-crowd-title').textContent = t(lang, 'crowdVoteTitle');
+  $('lbl-crowd-pick-prompt').textContent = t(lang, 'crowdVotePickLabel');
+  $('lbl-skip-crowd-vote').textContent = t(lang, 'crowdVoteRevealNow');
   $('lbl-auto-pick-remaining').textContent = t(lang, 'autoPickRemaining');
   $('lbl-redeal').textContent = t(lang, 'redealRound');
 
@@ -197,6 +204,7 @@ function applyTranslations() {
   $('lbl-sb-title').textContent = t(lang, 'scoreboard');
   $('lbl-roles-modal-title').textContent = t(lang, 'roleHierarchy');
   $('lbl-rules-title').textContent = t(lang, 'rulesTitle');
+  $('lbl-awards-title').textContent = t(lang, 'awardsTitle');
   $('lbl-play-again').textContent = t(lang, 'playAgain');
   $('lbl-finished-leave').textContent = t(lang, 'leaveRoom');
   $('btn-close-qr').textContent = t(lang, 'close');
@@ -301,7 +309,7 @@ function renderAll() {
   $('btn-players').hidden = !inGame;
   $('btn-scoreboard').hidden = !inGame;
   $('btn-leave').hidden = !hasRoom;
-  $('btn-reset-cam').hidden = !(hasRoom && (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION' || roomState.phase === 'REVEAL'));
+  $('btn-reset-cam').hidden = !(hasRoom && (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION' || roomState.phase === 'CROWD_VOTE' || roomState.phase === 'REVEAL'));
 
   // Mobile overflow menu mirrors
   $('mobile-menu-meta').hidden = !hasRoom;
@@ -312,6 +320,7 @@ function renderAll() {
   if (!hasRoom) {
     $('view-lobby').hidden = true;
     $('view-game').hidden = true;
+    $('spotlight-overlay').hidden = true;
     $('view-reveal').hidden = true;
     $('view-finished').hidden = true;
     return;
@@ -330,13 +339,19 @@ function renderAll() {
     $('mobile-menu-round').textContent = `${roomState.players.length}/15`;
   }
 
+  const isGameHudPhase =
+    roomState.phase === 'PICKING' ||
+    roomState.phase === 'DISCUSSION' ||
+    roomState.phase === 'CROWD_VOTE';
+
   $('view-lobby').hidden = roomState.phase !== 'LOBBY';
-  $('view-game').hidden = !(roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION');
+  $('view-game').hidden = !isGameHudPhase;
+  $('spotlight-overlay').hidden = roomState.phase !== 'SPOTLIGHT';
   $('view-reveal').hidden = roomState.phase !== 'REVEAL';
   $('view-finished').hidden = roomState.phase !== 'FINISHED';
 
   if (roomState.phase === 'LOBBY') renderLobby();
-  if (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION') renderGameHud();
+  if (isGameHudPhase) renderGameHud();
   if (roomState.phase === 'REVEAL') renderReveal();
   if (roomState.phase === 'FINISHED') renderFinished();
   if (!$('modal-players').hidden) renderPlayersStatusModal();
@@ -407,6 +422,9 @@ function renderLobby() {
   $('row-auto-timer').hidden = s.pickMode === 'auto';
   $('sel-timer').value = String(s.autoPickSeconds);
   $('sel-timer').disabled = !isHost;
+
+  $('sel-accusation-timer').value = String(s.accusationSeconds || 0);
+  $('sel-accusation-timer').disabled = !isHost;
 
   // Roles preview matching current player count
   const previewCount = Math.max(3, Math.min(15, count));
@@ -491,12 +509,16 @@ function renderGameHud() {
   const myAssign = roomState.myAssignment;
   const isPolice = myAssign?.roleId === 'police';
   const banner = $('status-banner');
-  banner.classList.remove('police-alert');
+  const statusExtra = $('status-extra');
+  banner.classList.remove('police-alert', 'crowd-alert');
+  statusExtra.classList.remove('urgent');
 
   clearInterval(countdownTimer);
-  $('status-extra').textContent = '';
+  countdownTimer = null;
+  statusExtra.textContent = '';
 
   if (roomState.phase === 'PICKING') {
+    lastTickSec = null;
     const picked = round.pickedCount;
     const total = round.totalCount;
 
@@ -514,9 +536,10 @@ function renderGameHud() {
     const updateTimer = () => {
       if (round.autoPickDeadline) {
         const secs = Math.max(0, Math.ceil((round.autoPickDeadline - Date.now()) / 1000));
-        $('status-extra').textContent = `${picked}/${total} · ${secs}s`;
+        statusExtra.textContent = `${picked}/${total} · ${secs}s`;
+        statusExtra.classList.toggle('urgent', secs <= 10 && secs > 0);
       } else {
-        $('status-extra').textContent = `${picked}/${total}`;
+        statusExtra.textContent = `${picked}/${total}`;
       }
     };
     updateTimer();
@@ -528,14 +551,57 @@ function renderGameHud() {
       banner.classList.add('police-alert');
       $('status-title').textContent = t(lang, 'policeActionTitle');
       $('status-hint').textContent = t(lang, 'pickAFace');
-      $('status-extra').textContent = `${round.policePoints} ${t(lang, 'pointsUnit')}`;
     } else {
       const announced = roomState.players.find((p) => p.id === round.announcedPoliceId);
       $('status-title').textContent = t(lang, 'discussionTitle');
       $('status-hint').textContent = announced
         ? `${announced.name} ${t(lang, 'policeAnnouncedToast')}`
         : t(lang, 'discussionHint');
-      $('status-extra').textContent = `${t(lang, 'round')} ${round.roundNumber}`;
+    }
+
+    const updateAccuseTimer = () => {
+      if (round.accusationDeadline) {
+        const secs = Math.max(0, Math.ceil((round.accusationDeadline - Date.now()) / 1000));
+        statusExtra.textContent = `⏱ ${secs}s`;
+        statusExtra.classList.toggle('urgent', secs <= 10);
+        if (secs <= 10 && secs > 0 && secs !== lastTickSec) {
+          lastTickSec = secs;
+          sfx.playTick(secs <= 5);
+        }
+      } else {
+        lastTickSec = null;
+        statusExtra.textContent = isPolice
+          ? `${round.policePoints} ${t(lang, 'pointsUnit')}`
+          : `${t(lang, 'round')} ${round.roundNumber}`;
+      }
+    };
+    updateAccuseTimer();
+    if (round.accusationDeadline) {
+      countdownTimer = setInterval(updateAccuseTimer, 300);
+    }
+  } else if (roomState.phase === 'CROWD_VOTE') {
+    banner.classList.add('crowd-alert');
+    const accused = roomState.players.find((p) => p.id === round.crowdAccusedId);
+    const accusedName = accused?.name || '?';
+    $('status-title').textContent = t(lang, 'crowdVoteTitle');
+    $('status-hint').textContent = t(lang, 'crowdVoteHint').replace('{name}', accusedName);
+
+    const updateVoteTimer = () => {
+      if (round.crowdVoteDeadline) {
+        const secs = Math.max(0, Math.ceil((round.crowdVoteDeadline - Date.now()) / 1000));
+        statusExtra.textContent = `⏱ ${secs}s`;
+        statusExtra.classList.toggle('urgent', secs <= 5);
+        if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
+          lastTickSec = secs;
+          sfx.playTick(true);
+        }
+      } else {
+        statusExtra.textContent = `${round.crowdVoteCount}/${round.crowdVoteTotal}`;
+      }
+    };
+    updateVoteTimer();
+    if (round.crowdVoteDeadline) {
+      countdownTimer = setInterval(updateVoteTimer, 300);
     }
   }
 
@@ -615,9 +681,60 @@ function renderGameHud() {
       });
   }
 
+  // Crowd Secret Vote Bar (shown to everyone in CROWD_VOTE; Police waits, Thief gets identical decoy UI!)
+  const showCrowdBar = roomState.phase === 'CROWD_VOTE';
+  $('crowd-vote-bar').hidden = !showCrowdBar;
+  if (showCrowdBar) {
+    const accused = roomState.players.find((p) => p.id === round.crowdAccusedId);
+    const policeId = round.announcedPoliceId;
+    const amPolice = roomState.youId === policeId;
+    const myVote = round.myCrowdVote;
+
+    $('lbl-crowd-hint').textContent = t(lang, 'crowdVoteHint').replace('{name}', accused?.name || '?');
+    $('crowd-vote-progress').textContent = `${round.crowdVoteCount} / ${round.crowdVoteTotal}`;
+    $('btn-skip-crowd-vote').hidden = !isHost;
+
+    const strip = $('crowd-suspect-strip');
+    const prompt = $('lbl-crowd-pick-prompt');
+    const note = $('crowd-status-note');
+
+    if (amPolice) {
+      strip.hidden = true;
+      prompt.hidden = true;
+      note.hidden = false;
+      note.textContent = t(lang, 'crowdVotePoliceWait');
+    } else if (myVote) {
+      const pickedTarget = roomState.players.find((p) => p.id === myVote);
+      strip.hidden = true;
+      prompt.hidden = true;
+      note.hidden = false;
+      note.textContent = `${t(lang, 'crowdVoteSubmitted')} (${pickedTarget?.name || ''})`;
+    } else {
+      strip.hidden = false;
+      prompt.hidden = false;
+      note.hidden = true;
+      strip.innerHTML = '';
+      roomState.players
+        .filter((p) => p.id !== policeId)
+        .forEach((p) => {
+          const av = AVATAR_MAP[p.avatarId] || AVATARS[0];
+          const isPolicePick = p.id === round.crowdAccusedId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `suspect-chip crowd-chip ${isPolicePick ? 'police-pick' : ''}`;
+          btn.innerHTML = `<span class="dot-face"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="" /></span>${escapeHtml(p.name)}${isPolicePick ? '<span class="mini-flag">★</span>' : ''}`;
+          btn.addEventListener('click', () => {
+            sfx.playCrowdVote();
+            socket.emit('round:crowdVote', { targetId: p.id });
+          });
+          strip.appendChild(btn);
+        });
+    }
+  }
+
   // Host mini controls
   const showAutoPick = isHost && roomState.phase === 'PICKING' && round.pickMode === 'manual';
-  const showRedeal = isHost && (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION');
+  const showRedeal = isHost && (roomState.phase === 'PICKING' || roomState.phase === 'DISCUSSION' || roomState.phase === 'CROWD_VOTE');
   $('host-mini-bar').hidden = !(showAutoPick || showRedeal);
   $('btn-auto-pick-remaining').hidden = !showAutoPick;
   $('btn-redeal').hidden = !showRedeal;
@@ -658,13 +775,15 @@ function renderReveal() {
     const roleId = res.rolesByPlayer[p.id];
     const role = ROLE_MAP[roleId];
     const pts = res.pointsByPlayer[p.id] ?? 0;
+    const bonusPts = res.crowdBonusByPlayer?.[p.id] || 0;
+    const voteCount = res.crowdVoteCounts?.[p.id] || 0;
     const swapped = !res.caught && (roleId === 'police' || roleId === 'thief');
     const tr = document.createElement('tr');
     if (p.id === roomState.youId) tr.className = 'row-you';
     tr.innerHTML = `
       <td><strong>${idx + 1}</strong></td>
-      <td>${escapeHtml(p.name)}</td>
-      <td>${role?.emoji || ''} ${escapeHtml(getRoleName(roleId, lang))}${swapped ? `<span class="swap-tag">${t(lang, 'swapped')}</span>` : ''}</td>
+      <td>${escapeHtml(p.name)}${voteCount > 0 ? `<span class="vote-count-pill" title="${voteCount} ${t(lang, 'votesLabel')}">👉 ${voteCount}</span>` : ''}</td>
+      <td>${role?.emoji || ''} ${escapeHtml(getRoleName(roleId, lang))}${swapped ? `<span class="swap-tag">${t(lang, 'swapped')}</span>` : ''}${bonusPts > 0 ? `<span class="bonus-tag">${t(lang, 'crowdBonusBadge')}</span>` : ''}</td>
       <td class="${pts > 0 ? 'pts-pos' : 'pts-zero'}">${pts > 0 ? '+' : ''}${pts}</td>
       <td><strong>${p.score}</strong></td>
     `;
@@ -698,7 +817,8 @@ function renderScoreTable(theadEl, tbodyEl) {
       const pts = h.pointsByPlayer[p.id] ?? 0;
       const rId = h.rolesByPlayer[p.id];
       const r = ROLE_MAP[rId];
-      return `<td title="${escapeHtml(getRoleName(rId, lang))}">${r?.emoji || ''} ${pts}</td>`;
+      const bonus = h.crowdBonusByPlayer?.[p.id] || 0;
+      return `<td title="${escapeHtml(getRoleName(rId, lang))}${bonus ? ` (+${bonus})` : ''}">${r?.emoji || ''} ${pts}</td>`;
     });
     const tr = document.createElement('tr');
     if (p.id === roomState.youId) tr.className = 'row-you';
@@ -711,6 +831,15 @@ function renderScoreTable(theadEl, tbodyEl) {
     tbodyEl.appendChild(tr);
   });
 }
+
+const AWARD_META = {
+  sherlock: { emoji: '🕵️', titleKey: 'awardSherlock', subKey: 'awardSherlockSub', cls: 'award-blue' },
+  phantom: { emoji: '🦊', titleKey: 'awardPhantom', subKey: 'awardPhantomSub', cls: 'award-red' },
+  innocent: { emoji: '😇', titleKey: 'awardInnocent', subKey: 'awardInnocentSub', cls: 'award-yellow' },
+  royal: { emoji: '👑', titleKey: 'awardRoyal', subKey: 'awardRoyalSub', cls: 'award-purple' },
+  mindReader: { emoji: '🧠', titleKey: 'awardMindReader', subKey: 'awardMindReaderSub', cls: 'award-green' },
+  comeback: { emoji: '🚀', titleKey: 'awardComeback', subKey: 'awardComebackSub', cls: 'award-orange' }
+};
 
 function renderFinished() {
   if (!roomState) return;
@@ -733,6 +862,35 @@ function renderFinished() {
       <div class="p-pts tabular">${p.score} ${t(lang, 'pointsUnit')}</div>
     `;
     podium.appendChild(div);
+  });
+
+  // Fun End-of-Game Awards
+  const awards = roomState.awards || [];
+  const awardsSection = $('awards-section');
+  const awardsGrid = $('podium-awards');
+  awardsSection.hidden = awards.length === 0;
+  awardsGrid.innerHTML = '';
+  awards.forEach((a) => {
+    const meta = AWARD_META[a.awardId] || { emoji: '🏅', titleKey: a.awardId, subKey: '', cls: 'award-blue' };
+    const av = AVATAR_MAP[a.avatarId] || AVATARS[0];
+    const statText = a.awardId === 'phantom' && a.extra
+      ? `${a.value}× · +${a.extra}`
+      : `${a.value}×`;
+    const card = document.createElement('div');
+    card.className = `award-card ${meta.cls}`;
+    card.innerHTML = `
+      <span class="award-icon" aria-hidden="true">${meta.emoji}</span>
+      <div class="award-body">
+        <strong>${escapeHtml(t(lang, meta.titleKey))}</strong>
+        <div class="award-winner-row">
+          <span class="award-avatar"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="" /></span>
+          <span class="award-winner-name">${escapeHtml(a.name)}</span>
+          <span class="award-stat tabular">${statText}</span>
+        </div>
+        <small>${escapeHtml(t(lang, meta.subKey))}</small>
+      </div>
+    `;
+    awardsGrid.appendChild(card);
   });
 
   renderScoreTable($('final-thead'), $('final-tbody'));
@@ -792,15 +950,20 @@ socket.on('room:state', (state) => {
   if (dealChanged) {
     lastDealId = state.round.dealId;
     secretVisible = true;
+    clearTimeout(spotlightVerdictTimer);
     sfx.stopActive();
     sfx.playPaperToss();
   }
   if (state.phase === 'LOBBY') {
     lastDealId = null;
+    clearTimeout(spotlightVerdictTimer);
     if (prevPhase && prevPhase !== 'LOBBY') sfx.stopActive();
   }
   if (prevPhase !== state.phase && state.phase === 'REVEAL') {
     setRevealCollapsed(false);
+  }
+  if (prevPhase !== state.phase && state.phase !== 'SPOTLIGHT') {
+    clearTimeout(spotlightVerdictTimer);
   }
 
   roomState = state;
@@ -821,12 +984,42 @@ socket.on('round:policeAnnounced', ({ name }) => {
   showToast(`${name} ${t(lang, 'policeAnnouncedToast')}`, 'police', 4500);
 });
 
+socket.on('round:crowdVoteStarted', () => {
+  sfx.playCrowdVote();
+});
+
+socket.on('round:spotlight', ({ accusedId, accusedName, caught, durationMs }) => {
+  clearTimeout(spotlightVerdictTimer);
+  const overlay = $('spotlight-overlay');
+  const pill = $('spotlight-pill');
+  const verdict = $('spotlight-verdict');
+  pill.classList.remove('verdict-caught', 'verdict-innocent');
+  verdict.hidden = true;
+  $('spotlight-label').textContent = t(lang, 'spotlightDrumroll');
+  $('spotlight-name').textContent = accusedName || '?';
+  overlay.hidden = false;
+
+  scene3d.setSpotlight(accusedId);
+  const rollSec = Math.max(1.4, Math.min(2.4, ((durationMs || 2850) - 900) / 1000));
+  sfx.playDrumroll(rollSec);
+
+  spotlightVerdictTimer = setTimeout(() => {
+    verdict.textContent = caught ? t(lang, 'spotlightCaught') : t(lang, 'spotlightInnocent');
+    verdict.hidden = false;
+    pill.classList.add(caught ? 'verdict-caught' : 'verdict-innocent');
+    scene3d.triggerSpotlightVerdict(caught);
+  }, Math.max(1200, (durationMs || 2850) - 1050));
+});
+
 socket.on('round:revealed', (result) => {
+  clearTimeout(spotlightVerdictTimer);
+  $('spotlight-overlay').hidden = true;
   if (result.caught) sfx.playCaught();
   else sfx.playEscaped();
 });
 
 socket.on('room:kicked', () => {
+  clearTimeout(spotlightVerdictTimer);
   sfx.stopActive();
   clearSession();
   roomState = null;
@@ -975,6 +1168,7 @@ $('range-police-value').addEventListener('change', (e) => {
   emitSettings({ policePointsValue: Number(e.target.value) });
 });
 $('sel-timer').addEventListener('change', (e) => emitSettings({ autoPickSeconds: Number(e.target.value) }));
+$('sel-accusation-timer').addEventListener('change', (e) => emitSettings({ accusationSeconds: Number(e.target.value) }));
 
 function startGame() {
   sfx.playClick();
@@ -994,6 +1188,11 @@ $('btn-toggle-secret').addEventListener('click', () => {
 
 $('btn-announce-police').addEventListener('click', () => {
   socket.emit('round:announcePolice');
+});
+
+$('btn-skip-crowd-vote').addEventListener('click', () => {
+  sfx.playClick();
+  socket.emit('round:skipCrowdVote');
 });
 
 $('btn-auto-pick-remaining').addEventListener('click', () => {

@@ -137,6 +137,18 @@ function clearRoomTimers(room) {
     clearTimeout(room.autoPickTimer);
     room.autoPickTimer = null;
   }
+  if (room.accusationTimer) {
+    clearTimeout(room.accusationTimer);
+    room.accusationTimer = null;
+  }
+  if (room.crowdVoteTimer) {
+    clearTimeout(room.crowdVoteTimer);
+    room.crowdVoteTimer = null;
+  }
+  if (room.spotlightTimer) {
+    clearTimeout(room.spotlightTimer);
+    room.spotlightTimer = null;
+  }
   if (room.botTimers && room.botTimers.length) {
     room.botTimers.forEach((id) => clearTimeout(id));
     room.botTimers = [];
@@ -163,12 +175,16 @@ function sanitizeSettings(input = {}) {
   const autoPickSeconds = [0, 30, 60].includes(Number(input.autoPickSeconds))
     ? Number(input.autoPickSeconds)
     : 0;
+  const accusationSeconds = [0, 30, 60].includes(Number(input.accusationSeconds))
+    ? Number(input.accusationSeconds)
+    : 0;
   return {
     totalRounds: rounds,
     pickMode,
     policePointsMode,
     policePointsValue,
-    autoPickSeconds
+    autoPickSeconds,
+    accusationSeconds
   };
 }
 
@@ -196,8 +212,101 @@ function buildRoundHistorySummary(room) {
     caught: h.caught,
     policePoints: h.policePoints,
     pointsByPlayer: h.pointsByPlayer,
-    rolesByPlayer: h.rolesByPlayer
+    rolesByPlayer: h.rolesByPlayer,
+    crowdBonusByPlayer: h.crowdBonusByPlayer || {},
+    crowdVoteCounts: h.crowdVoteCounts || {},
+    crowdVotes: h.crowdVotes || {}
   }));
+}
+
+function computeAwards(room) {
+  const history = room.roundHistory || [];
+  if (history.length === 0) return [];
+  const byId = Object.fromEntries(room.players.map((p) => [p.id, p]));
+
+  const stats = {};
+  for (const p of room.players) {
+    stats[p.id] = {
+      catches: 0,
+      escapes: 0,
+      stolenPts: 0,
+      wronglyBlamed: 0,
+      royalDraws: 0,
+      crowdHits: 0,
+      bestJump: 0,
+      lowestRank: 1
+    };
+  }
+
+  const running = Object.fromEntries(room.players.map((p) => [p.id, 0]));
+  history.forEach((h, roundIdx) => {
+    for (const p of room.players) {
+      const s = stats[p.id];
+      const role = h.rolesByPlayer?.[p.id];
+      if (h.policeId === p.id && h.caught) s.catches += 1;
+      if (h.thiefId === p.id && !h.caught) {
+        s.escapes += 1;
+        s.stolenPts += h.policePoints || 0;
+      }
+      if (!h.caught && h.accusedId === p.id) s.wronglyBlamed += 1;
+      if (role === 'king' || role === 'queen') s.royalDraws += 1;
+      if ((h.crowdBonusByPlayer?.[p.id] || 0) > 0) s.crowdHits += 1;
+      running[p.id] += h.pointsByPlayer?.[p.id] || 0;
+    }
+
+    // Track lowest rank reached before the final round for Comeback Star
+    if (roundIdx < history.length - 1) {
+      const ordered = [...room.players].sort((a, b) => running[b.id] - running[a.id]);
+      ordered.forEach((p, idx) => {
+        const rank = idx + 1;
+        if (rank > stats[p.id].lowestRank) stats[p.id].lowestRank = rank;
+      });
+    }
+  });
+
+  const finalOrdered = [...room.players].sort((a, b) => b.score - a.score);
+  const finalRank = {};
+  finalOrdered.forEach((p, idx) => {
+    finalRank[p.id] = idx + 1;
+    stats[p.id].bestJump = Math.max(0, stats[p.id].lowestRank - (idx + 1));
+  });
+
+  const pickWinner = (scoreFn) => {
+    let best = null;
+    for (const p of room.players) {
+      const val = scoreFn(stats[p.id], p);
+      if (val <= 0) continue;
+      if (!best || val > best.score || (val === best.score && p.score > best.playerScore)) {
+        best = { playerId: p.id, score: val, playerScore: p.score };
+      }
+    }
+    return best;
+  };
+
+  const awards = [];
+  const used = [
+    ['sherlock', pickWinner((s) => s.catches), (w) => stats[w.playerId].catches],
+    ['phantom', pickWinner((s) => s.escapes * 1000 + s.stolenPts), (w) => stats[w.playerId].escapes],
+    ['innocent', pickWinner((s) => s.wronglyBlamed), (w) => stats[w.playerId].wronglyBlamed],
+    ['royal', pickWinner((s) => s.royalDraws), (w) => stats[w.playerId].royalDraws],
+    ['mindReader', pickWinner((s) => s.crowdHits), (w) => stats[w.playerId].crowdHits],
+    ['comeback', history.length >= 2 ? pickWinner((s, p) => (finalRank[p.id] <= Math.ceil(room.players.length / 2) ? s.bestJump : 0)) : null, (w) => stats[w.playerId].bestJump]
+  ];
+
+  for (const [awardId, winner, valueFn] of used) {
+    if (!winner) continue;
+    const player = byId[winner.playerId];
+    if (!player) continue;
+    awards.push({
+      awardId,
+      playerId: player.id,
+      name: player.name,
+      avatarId: player.avatarId,
+      value: valueFn(winner),
+      extra: awardId === 'phantom' ? stats[winner.playerId].stolenPts : undefined
+    });
+  }
+  return awards;
 }
 
 /**
@@ -216,6 +325,11 @@ function buildStateForPlayer(room, playerId) {
     }));
 
     const isRevealed = room.phase === 'REVEAL' || room.phase === 'FINISHED';
+    const isCrowdOrLater = room.phase === 'CROWD_VOTE' || room.phase === 'SPOTLIGHT' || isRevealed;
+    const policeSlip = round.slips.find((s) => s.roleId === 'police');
+    const policeId = policeSlip ? policeSlip.pickedBy : null;
+    const crowdVoters = room.players.filter((p) => p.id !== policeId);
+    const crowdVotesObj = round.crowdVotes || {};
 
     publicRound = {
       roundNumber: round.roundNumber,
@@ -226,6 +340,13 @@ function buildStateForPlayer(room, playerId) {
       slips,
       announcedPoliceId: round.announcedPoliceId || null,
       autoPickDeadline: round.autoPickDeadline || null,
+      accusationDeadline: room.phase === 'DISCUSSION' ? (round.accusationDeadline || null) : null,
+      crowdVoteDeadline: room.phase === 'CROWD_VOTE' ? (round.crowdVoteDeadline || null) : null,
+      crowdAccusedId: isCrowdOrLater ? (round.pendingAccusedId || round.result?.accusedId || null) : null,
+      crowdVoteCount: Object.keys(crowdVotesObj).length,
+      crowdVoteTotal: crowdVoters.length,
+      myCrowdVote: crowdVotesObj[playerId] || null,
+      spotlight: room.phase === 'SPOTLIGHT' ? (round.pendingSpotlight || null) : null,
       dealId: round.dealId,
       result: isRevealed ? round.result : null
     };
@@ -251,6 +372,7 @@ function buildStateForPlayer(room, playerId) {
     round: publicRound,
     myAssignment,
     roundHistory: buildRoundHistorySummary(room),
+    awards: room.phase === 'FINISHED' ? computeAwards(room) : [],
     youId: playerId
   };
 }
@@ -331,6 +453,12 @@ function startRound(room, roundNumber) {
     picksByPlayer: {},
     announcedPoliceId: null,
     autoPickDeadline: null,
+    accusationDeadline: null,
+    crowdVoteDeadline: null,
+    pendingPoliceId: null,
+    pendingAccusedId: null,
+    crowdVotes: {},
+    pendingSpotlight: null,
     result: null
   };
 
@@ -422,11 +550,29 @@ function enterDiscussionPhase(room) {
   }
   room.round.autoPickDeadline = null;
   room.phase = 'DISCUSSION';
+
+  const policeSlip = room.round.slips.find((s) => s.roleId === 'police');
+  const policePlayer = policeSlip && room.players.find((p) => p.id === policeSlip.pickedBy);
+
+  // Optional Accusation Countdown Timer (30s / 60s)
+  if (room.settings.accusationSeconds > 0 && policePlayer) {
+    const ms = room.settings.accusationSeconds * 1000;
+    room.round.accusationDeadline = Date.now() + ms;
+    const dealId = room.round.dealId;
+    room.accusationTimer = setTimeout(() => {
+      if (room.phase !== 'DISCUSSION' || !room.round || room.round.dealId !== dealId) return;
+      const suspects = room.players.filter((p) => p.id !== policePlayer.id);
+      if (suspects.length === 0) return;
+      const pick = suspects[Math.floor(Math.random() * suspects.length)];
+      startCrowdVote(room, policePlayer.id, pick.id);
+    }, ms);
+  } else {
+    room.round.accusationDeadline = null;
+  }
+
   broadcastRoomState(room);
 
   // If a bot drew Police, let it announce & make a fun guess after a short pause
-  const policeSlip = room.round.slips.find((s) => s.roleId === 'police');
-  const policePlayer = policeSlip && room.players.find((p) => p.id === policeSlip.pickedBy);
   if (policePlayer && policePlayer.isBot) {
     const dealId = room.round.dealId;
     const t1 = setTimeout(() => {
@@ -444,14 +590,18 @@ function enterDiscussionPhase(room) {
       const suspects = room.players.filter((p) => p.id !== policePlayer.id);
       if (suspects.length === 0) return;
       const pick = suspects[Math.floor(Math.random() * suspects.length)];
-      resolveAccusation(room, policePlayer.id, pick.id);
+      startCrowdVote(room, policePlayer.id, pick.id);
     }, 3400);
 
     room.botTimers.push(t1, t2);
   }
 }
 
-function resolveAccusation(room, policeId, accusedId) {
+const CROWD_VOTE_MS = 15000;
+const CROWD_BONUS_POINTS = 10;
+const SPOTLIGHT_MS = 2850;
+
+function startCrowdVote(room, policeId, accusedId) {
   if (room.phase !== 'DISCUSSION' || !room.round) return false;
   const policeSlip = room.round.slips.find((s) => s.roleId === 'police');
   const thiefSlip = room.round.slips.find((s) => s.roleId === 'thief');
@@ -462,29 +612,125 @@ function resolveAccusation(room, policeId, accusedId) {
 
   clearRoomTimers(room);
 
+  room.round.accusationDeadline = null;
+  room.round.announcedPoliceId = policeId;
+  room.round.pendingPoliceId = policeId;
+  room.round.pendingAccusedId = accusedId;
+  room.round.crowdVotes = {};
+  room.round.crowdVoteDeadline = Date.now() + CROWD_VOTE_MS;
+  room.phase = 'CROWD_VOTE';
+
+  const accusedPlayer = room.players.find((p) => p.id === accusedId);
+  io.to(room.code).emit('round:crowdVoteStarted', {
+    policeId,
+    accusedId,
+    accusedName: accusedPlayer?.name || '',
+    deadline: room.round.crowdVoteDeadline
+  });
+
+  broadcastRoomState(room);
+
+  // Schedule 15s crowd vote expiry
+  const dealId = room.round.dealId;
+  room.crowdVoteTimer = setTimeout(() => {
+    if (room.phase === 'CROWD_VOTE' && room.round && room.round.dealId === dealId) {
+      startSpotlightReveal(room);
+    }
+  }, CROWD_VOTE_MS);
+
+  // Schedule non-Police bots to cast quick secret votes
+  const voterBots = room.players.filter((p) => p.isBot && p.id !== policeId);
+  const candidates = room.players.filter((p) => p.id !== policeId);
+  voterBots.forEach((bot, idx) => {
+    const delay = 850 + idx * 180 + Math.floor(Math.random() * 550);
+    const t = setTimeout(() => {
+      if (room.phase !== 'CROWD_VOTE' || !room.round || room.round.dealId !== dealId) return;
+      if (room.round.crowdVotes[bot.id]) return;
+      const valid = candidates.filter((c) => c.id !== bot.id);
+      const pool = valid.length > 0 ? valid : candidates;
+      if (pool.length === 0) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      performCrowdVote(room, bot.id, pick.id);
+    }, delay);
+    room.botTimers.push(t);
+  });
+
+  return true;
+}
+
+function performCrowdVote(room, voterId, targetId) {
+  if (room.phase !== 'CROWD_VOTE' || !room.round) return false;
+  const policeId = room.round.pendingPoliceId;
+  if (voterId === policeId) return false;
+  if (targetId === policeId) return false;
+  if (room.round.crowdVotes[voterId]) return false;
+  if (!room.players.some((p) => p.id === voterId)) return false;
+  if (!room.players.some((p) => p.id === targetId)) return false;
+
+  room.round.crowdVotes[voterId] = targetId;
+
+  const nonPoliceCount = room.players.filter((p) => p.id !== policeId).length;
+  const votedCount = Object.keys(room.round.crowdVotes).length;
+  if (votedCount >= nonPoliceCount) {
+    startSpotlightReveal(room);
+  } else {
+    broadcastRoomState(room);
+  }
+  return true;
+}
+
+function startSpotlightReveal(room) {
+  if ((room.phase !== 'CROWD_VOTE' && room.phase !== 'DISCUSSION') || !room.round) return false;
+  const policeSlip = room.round.slips.find((s) => s.roleId === 'police');
+  const thiefSlip = room.round.slips.find((s) => s.roleId === 'thief');
+  if (!policeSlip || !thiefSlip) return false;
+
+  const policeId = room.round.pendingPoliceId || policeSlip.pickedBy;
+  const accusedId = room.round.pendingAccusedId;
+  if (!accusedId) return false;
+
+  clearRoomTimers(room);
+
   const thiefId = thiefSlip.pickedBy;
   const caught = accusedId === thiefId;
   const policePoints = room.round.policePoints;
+  const crowdVotes = { ...(room.round.crowdVotes || {}) };
 
   const pointsByPlayer = {};
+  const basePointsByPlayer = {};
+  const crowdBonusByPlayer = {};
+  const crowdVoteCounts = {};
   const rolesByPlayer = {};
+
+  for (const [, targetId] of Object.entries(crowdVotes)) {
+    crowdVoteCounts[targetId] = (crowdVoteCounts[targetId] || 0) + 1;
+  }
 
   for (const player of room.players) {
     const slipIdx = room.round.picksByPlayer[player.id];
     const slip = room.round.slips[slipIdx];
     rolesByPlayer[player.id] = slip.roleId;
 
-    let roundPts = slip.basePoints;
+    let basePts = slip.basePoints;
     if (!caught) {
-      if (player.id === policeId) roundPts = 0;
-      else if (player.id === thiefId) roundPts = policePoints;
+      if (player.id === policeId) basePts = 0;
+      else if (player.id === thiefId) basePts = policePoints;
     } else {
-      if (player.id === policeId) roundPts = policePoints;
-      else if (player.id === thiefId) roundPts = 0;
+      if (player.id === policeId) basePts = policePoints;
+      else if (player.id === thiefId) basePts = 0;
     }
 
-    pointsByPlayer[player.id] = roundPts;
-    player.score += roundPts;
+    // Only innocent (non-Police, non-Thief) voters who point at the real Thief earn +10 bonus!
+    const guessedRight =
+      player.id !== policeId &&
+      player.id !== thiefId &&
+      crowdVotes[player.id] === thiefId;
+    const bonusPts = guessedRight ? CROWD_BONUS_POINTS : 0;
+
+    basePointsByPlayer[player.id] = basePts;
+    crowdBonusByPlayer[player.id] = bonusPts;
+    pointsByPlayer[player.id] = basePts + bonusPts;
+    player.score += basePts + bonusPts;
   }
 
   const result = {
@@ -495,16 +741,45 @@ function resolveAccusation(room, policeId, accusedId) {
     caught,
     policePoints,
     pointsByPlayer,
+    basePointsByPlayer,
+    crowdBonusByPlayer,
+    crowdVoteCounts,
+    crowdVotes,
     rolesByPlayer
   };
 
   room.round.result = result;
   room.round.announcedPoliceId = policeId;
+  room.round.crowdVoteDeadline = null;
+  room.round.pendingSpotlight = {
+    accusedId,
+    policeId,
+    caught
+  };
   room.roundHistory.push(result);
 
-  room.phase = 'REVEAL';
+  const accusedPlayer = room.players.find((p) => p.id === accusedId);
+  const dealId = room.round.dealId;
+
+  // Dramatic Spotlight & Drumroll phase before flipping everyone's role cards!
+  room.phase = 'SPOTLIGHT';
   broadcastRoomState(room);
-  io.to(room.code).emit('round:revealed', result);
+  io.to(room.code).emit('round:spotlight', {
+    accusedId,
+    policeId,
+    caught,
+    accusedName: accusedPlayer?.name || '',
+    durationMs: SPOTLIGHT_MS
+  });
+
+  room.spotlightTimer = setTimeout(() => {
+    if (room.phase !== 'SPOTLIGHT' || !room.round || room.round.dealId !== dealId) return;
+    room.round.pendingSpotlight = null;
+    room.phase = 'REVEAL';
+    broadcastRoomState(room);
+    io.to(room.code).emit('round:revealed', result);
+  }, SPOTLIGHT_MS);
+
   return true;
 }
 
@@ -582,6 +857,9 @@ io.on('connection', (socket) => {
       round: null,
       roundHistory: [],
       autoPickTimer: null,
+      accusationTimer: null,
+      crowdVoteTimer: null,
+      spotlightTimer: null,
       botTimers: [],
       cleanupTimer: null
     };
@@ -754,7 +1032,23 @@ io.on('connection', (socket) => {
   socket.on('round:accuse', ({ targetId } = {}, cb) => {
     const room = getActiveRoom();
     if (!room || room.phase !== 'DISCUSSION') return cb?.({ ok: false });
-    const ok = resolveAccusation(room, activePlayerId, targetId);
+    const ok = startCrowdVote(room, activePlayerId, targetId);
+    cb?.({ ok });
+  });
+
+  socket.on('round:crowdVote', ({ targetId } = {}, cb) => {
+    const room = getActiveRoom();
+    if (!room || room.phase !== 'CROWD_VOTE') return cb?.({ ok: false });
+    const ok = performCrowdVote(room, activePlayerId, targetId);
+    cb?.({ ok });
+  });
+
+  socket.on('round:skipCrowdVote', (_, cb) => {
+    const room = getActiveRoom();
+    if (!room || room.hostId !== activePlayerId || room.phase !== 'CROWD_VOTE') {
+      return cb?.({ ok: false });
+    }
+    const ok = startSpotlightReveal(room);
     cb?.({ ok });
   });
 
@@ -773,7 +1067,7 @@ io.on('connection', (socket) => {
   socket.on('round:redeal', () => {
     const room = getActiveRoom();
     if (!room || room.hostId !== activePlayerId) return;
-    if (room.phase !== 'PICKING' && room.phase !== 'DISCUSSION') return;
+    if (room.phase !== 'PICKING' && room.phase !== 'DISCUSSION' && room.phase !== 'CROWD_VOTE') return;
     const roundNum = room.round ? room.round.roundNumber : 1;
     startRound(room, roundNum);
   });

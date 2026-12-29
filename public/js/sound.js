@@ -53,6 +53,17 @@ class SoundFX {
       }
       this.activeAudio = null;
     }
+    if (this.activeTimers && this.activeTimers.length) {
+      this.activeTimers.forEach((id) => clearTimeout(id));
+      this.activeTimers = [];
+    }
+    if (this.activeNodes && this.activeNodes.length) {
+      this.activeNodes.forEach((node) => {
+        try { node.stop(); } catch { /* already stopped */ }
+        try { node.disconnect(); } catch { /* ignore */ }
+      });
+      this.activeNodes = [];
+    }
   }
 
   setStaticAudioMap(map = {}) {
@@ -282,6 +293,102 @@ class SoundFX {
     zoop.connect(zg).connect(ctx.destination);
     zoop.start(now + 0.92);
     zoop.stop(now + 1.15);
+  }
+
+  // Subtle clock tick for the final 10s of accusation / crowd-vote timers
+  playTick(urgent = false) {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(urgent ? 980 : 720, now);
+    gain.gain.setValueAtTime(urgent ? 0.085 : 0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.05);
+  }
+
+  // Crisp chime confirming player's secret crowd vote
+  playCrowdVote() {
+    this.haptic(14);
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.06;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.09, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  }
+
+  // Dramatic snare drumroll + heartbeat thump crescendo for Spotlight Arrest Reveal!
+  playDrumroll(durationSec = 2.6) {
+    this.stopActive();
+    this.haptic([20, 60, 20, 50, 25, 40, 35]);
+    const ctx = this.ensure();
+    if (!ctx) return;
+    if (!this.activeNodes) this.activeNodes = [];
+    if (!this.activeTimers) this.activeTimers = [];
+
+    const now = ctx.currentTime;
+
+    // Continuous rising filtered noise snare roll
+    const bufferSize = Math.floor(ctx.sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      const progress = i / bufferSize;
+      // Tremolo flutter simulating fast drumsticks
+      const flutter = 0.55 + 0.45 * Math.sin(progress * Math.PI * (26 + progress * 24));
+      data[i] = (Math.random() * 2 - 1) * flutter;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(1950, now + durationSec);
+    filter.Q.value = 0.9;
+
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.03, now);
+    nGain.gain.linearRampToValueAtTime(0.22, now + durationSec * 0.88);
+    nGain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+    noise.connect(filter).connect(nGain).connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + durationSec + 0.05);
+    this.activeNodes.push(noise);
+
+    // Low heartbeat thumps accelerating slightly
+    const beats = [0.0, 0.55, 1.02, 1.44, 1.80, 2.10, 2.34];
+    beats.forEach((offset, idx) => {
+      if (offset >= durationSec) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + offset;
+      osc.frequency.setValueAtTime(105 + idx * 8, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+      gain.gain.setValueAtTime(0.14 + idx * 0.015, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.2);
+      this.activeNodes.push(osc);
+    });
   }
 
   playClick() {

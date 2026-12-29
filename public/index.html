@@ -400,6 +400,15 @@
               <option value="60">60s</option>
             </select>
           </div>
+
+          <div class="setting-item" id="row-accusation-timer">
+            <label for="sel-accusation-timer" id="lbl-accusation-timer">Accusation Timer</label>
+            <select id="sel-accusation-timer">
+              <option value="0" id="opt-accuse-timer-off">Off</option>
+              <option value="30">30s</option>
+              <option value="60">60s</option>
+            </select>
+          </div>
         </div>
 
         <div class="lobby-roles-preview">
@@ -458,6 +467,30 @@
         <div class="suspect-strip" id="suspect-strip"></div>
       </div>
 
+      <!-- Crowd Secret Vote Bar (after Police arrests someone, before Spotlight Reveal) -->
+      <div class="crowd-bar card" id="crowd-vote-bar" hidden>
+        <div class="crowd-bar-top">
+          <div class="crowd-badge-line">
+            <span class="crowd-emblem" aria-hidden="true">
+              <svg class="icon"><use href="#i-users"/></svg>
+            </span>
+            <div>
+              <strong id="lbl-crowd-title">Crowd Secret Vote! (+10 Bonus)</strong>
+              <span id="lbl-crowd-hint">Police chose someone. Who is the real Thief?</span>
+            </div>
+          </div>
+          <div class="crowd-meta-right">
+            <span class="crowd-progress tabular" id="crowd-vote-progress">0 / 0</span>
+            <button type="button" class="btn btn-yellow btn-xs" id="btn-skip-crowd-vote" hidden>
+              <span id="lbl-skip-crowd-vote">Reveal Now</span>
+            </button>
+          </div>
+        </div>
+        <div class="suspect-strip-label" id="lbl-crowd-pick-prompt">Point at who you think is the Thief:</div>
+        <div class="suspect-strip" id="crowd-suspect-strip"></div>
+        <p class="crowd-status-note" id="crowd-status-note" hidden></p>
+      </div>
+
       <!-- Secret Role Peek Card -->
       <div class="my-role-dock" id="my-role-dock" hidden>
         <div class="secret-card" id="secret-card">
@@ -489,6 +522,15 @@
       </div>
     </div>
   </section>
+
+  <!-- DRAMATIC SPOTLIGHT & DRUMROLL ARREST VERDICT OVERLAY -->
+  <div id="spotlight-overlay" class="spotlight-overlay" hidden aria-live="assertive">
+    <div class="spotlight-pill" id="spotlight-pill">
+      <span class="spotlight-label" id="spotlight-label">Drumroll...</span>
+      <strong class="spotlight-name" id="spotlight-name">—</strong>
+      <div class="spotlight-verdict" id="spotlight-verdict" hidden>CAUGHT!</div>
+    </div>
+  </div>
 
   <!-- ROUND REVEAL COLLAPSIBLE BOTTOM SHEET -->
   <section id="view-reveal" class="reveal-drawer card" hidden>
@@ -550,6 +592,11 @@
       </div>
 
       <div class="podium-top3" id="podium-top3"></div>
+
+      <div class="awards-section" id="awards-section" hidden>
+        <h3 id="lbl-awards-title">Match Awards</h3>
+        <div class="awards-grid" id="podium-awards"></div>
+      </div>
 
       <div class="table-scroll">
         <table class="score-table" id="final-table">

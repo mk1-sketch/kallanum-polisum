@@ -73,6 +73,11 @@ export class KallanumScene3D {
     this.lang = 'en';
     this.cameraLerp = null;
     this.autoOrbit = true;
+    this.spotlightTargetId = null;
+    this.spotlightActive = false;
+    this.spotlightShake = 0;
+    this.sirenMeshes = [];
+    this.jailDrops = [];
     this.clock = new THREE.Clock();
     this.lastState = null;
 
@@ -88,6 +93,7 @@ export class KallanumScene3D {
     const hemi = new THREE.HemisphereLight('#fff6e0', '#8f6c47', 1.1);
     hemi.position.set(0, 14, 0);
     this.scene.add(hemi);
+    this.hemiLight = hemi;
 
     // Golden-hour key sunlight
     const key = new THREE.DirectionalLight('#fff0cf', 1.55);
@@ -103,11 +109,36 @@ export class KallanumScene3D {
     key.shadow.camera.bottom = -d;
     key.shadow.bias = -0.0005;
     this.scene.add(key);
+    this.keyLight = key;
 
     // Soft cool-teal bounce rim light from opposite side for depth
     const rim = new THREE.DirectionalLight('#c4ebe2', 0.55);
     rim.position.set(-8, 6, -7);
     this.scene.add(rim);
+    this.rimLight = rim;
+
+    // Dramatic Arrest Spotlight (activated only during SPOTLIGHT drumroll phase)
+    const spot = new THREE.SpotLight('#fff1ba', 0, 28, Math.PI * 0.14, 0.52, 0.8);
+    spot.position.set(0, 8.8, 0);
+    spot.castShadow = false;
+    this.scene.add(spot);
+    this.scene.add(spot.target);
+    this.spotlight = spot;
+
+    const coneGeo = new THREE.ConeGeometry(1.75, 8.6, 32, 1, true);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: '#ffe89a',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.set(0, 4.1, 0);
+    cone.visible = false;
+    this.scene.add(cone);
+    this.spotlightCone = cone;
   }
 
   _setupEnvironment() {
@@ -359,6 +390,7 @@ export class KallanumScene3D {
    * Show a calm welcoming preview table on the landing screen before joining a room.
    */
   showPreviewTable() {
+    this.clearSpotlight();
     this.clearSeats();
     this.clearSlips();
     this.phase = 'HOME';
@@ -366,14 +398,14 @@ export class KallanumScene3D {
     this.autoOrbit = true;
 
     const demoPlayers = [
-      { id: 'd1', name: 'Rajan', avatarId: 'av1', score: 1000, seatIndex: 0 },
-      { id: 'd2', name: 'Meera', avatarId: 'av2', score: 900, seatIndex: 1 },
-      { id: 'd3', name: 'Arun', avatarId: 'av3', score: 800, seatIndex: 2 },
-      { id: 'd4', name: 'Anjali', avatarId: 'av4', score: 600, seatIndex: 3 },
+      { id: 'd1', name: 'Rajan', avatarId: 'av1', score: 250, seatIndex: 0 },
+      { id: 'd2', name: 'Meera', avatarId: 'av2', score: 230, seatIndex: 1 },
+      { id: 'd3', name: 'Arun', avatarId: 'av3', score: 210, seatIndex: 2 },
+      { id: 'd4', name: 'Anjali', avatarId: 'av4', score: 180, seatIndex: 3 },
       { id: 'd5', name: 'Kiran', avatarId: 'av5', score: 150, seatIndex: 4 },
       { id: 'd6', name: 'Divya', avatarId: 'av6', score: 0, seatIndex: 5 }
     ];
-    this._syncSeats(demoPlayers, { showPickedDot: false, revealedResult: null });
+    this._syncSeats(demoPlayers, { showPickedDot: false, revealedResult: null, accusedId: null });
 
     // Place a handful of folded paper slips playfully on the felt
     const count = 6;
@@ -392,6 +424,55 @@ export class KallanumScene3D {
     this._setCameraTarget(new THREE.Vector3(0, 6.8, 10.2), new THREE.Vector3(0, 0.3, 0));
   }
 
+  setSpotlight(accusedId) {
+    this.spotlightTargetId = accusedId;
+    this.spotlightActive = true;
+    this.autoOrbit = false;
+    this.spotlightShake = 0;
+
+    const seat = this.seats.get(accusedId);
+    if (!seat) return;
+
+    const tx = seat.basePos.x;
+    const tz = seat.basePos.z;
+    this.spotlight.position.set(tx, 9.2, tz);
+    this.spotlight.target.position.set(tx, 0.85, tz);
+    this.spotlightCone.position.set(tx, 4.15, tz);
+    this.spotlightCone.visible = true;
+
+    // Swing camera dramatically in front of the accused figurine (looking from table center side)
+    const radial = new THREE.Vector3(tx, 0, tz).normalize();
+    const side = new THREE.Vector3(-radial.z, 0, radial.x);
+    const k = this._aspectScale();
+    const dist = Math.min(4.6, 3.6 * Math.min(k, 1.35));
+    const camPos = new THREE.Vector3(tx, 0, tz)
+      .addScaledVector(radial, -dist)
+      .addScaledVector(side, 1.05);
+    camPos.y = 2.65;
+    this._setCameraTarget(camPos, new THREE.Vector3(tx, 1.1, tz));
+  }
+
+  triggerSpotlightVerdict(caught) {
+    this.spotlightShake = 0.22;
+    this.spotlightCone.material.color.set(caught ? '#ff5f52' : '#57e396');
+    this.spotlight.color.set(caught ? '#ffb3aa' : '#b7ffd4');
+  }
+
+  clearSpotlight() {
+    this.spotlightActive = false;
+    this.spotlightTargetId = null;
+    this.spotlightShake = 0;
+    if (this.spotlightCone) {
+      this.spotlightCone.visible = false;
+      this.spotlightCone.material.opacity = 0;
+      this.spotlightCone.material.color.set('#ffe89a');
+    }
+    if (this.spotlight) {
+      this.spotlight.intensity = 0;
+      this.spotlight.color.set('#fff1ba');
+    }
+  }
+
   updateState(state, lang = 'en') {
     if (!state) {
       this.showPreviewTable();
@@ -408,6 +489,10 @@ export class KallanumScene3D {
     const hasPicked = Boolean(state.myAssignment);
     const isReveal = state.phase === 'REVEAL' || state.phase === 'FINISHED';
     const revealedResult = isReveal ? state.round?.result : null;
+    const accusedHighlightId =
+      (state.phase === 'CROWD_VOTE' || state.phase === 'SPOTLIGHT')
+        ? state.round?.crowdAccusedId || null
+        : null;
 
     if (state.phase === 'PICKING' && !hasPicked && state.round?.pickMode === 'manual') {
       this.interactiveMode = 'pick';
@@ -417,10 +502,16 @@ export class KallanumScene3D {
       this.interactiveMode = 'none';
     }
 
+    // Clear spotlight automatically when exiting SPOTLIGHT phase
+    if (state.phase !== 'SPOTLIGHT' && this.spotlightActive) {
+      this.clearSpotlight();
+    }
+
     // Sync seated players
     this._syncSeats(state.players, {
       showPickedDot: state.phase === 'PICKING',
-      revealedResult
+      revealedResult,
+      accusedId: accusedHighlightId
     });
 
     // Sync slips when round exists
@@ -452,9 +543,17 @@ export class KallanumScene3D {
       } else if (state.phase === 'DISCUSSION') {
         this.autoOrbit = false;
         this._focusFromSeat(state.youId, 11.4 * s, 6.4 * s);
+      } else if (state.phase === 'CROWD_VOTE') {
+        this.autoOrbit = false;
+        this._setCameraTarget(new THREE.Vector3(0, 8.8 * s, 13.8 * s), new THREE.Vector3(0, 0.6, 0));
+      } else if (state.phase === 'SPOTLIGHT') {
+        this.autoOrbit = false;
+        if (state.round?.crowdAccusedId) {
+          this.setSpotlight(state.round.crowdAccusedId);
+        }
       } else if (state.phase === 'REVEAL' || state.phase === 'FINISHED') {
         this.autoOrbit = false;
-        this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.5, 0));
+        this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.6, 0));
         if (revealedResult && prevPhase !== 'REVEAL' && prevPhase !== 'FINISHED') {
           this.triggerRevealEffect(revealedResult.caught);
         }
@@ -486,7 +585,7 @@ export class KallanumScene3D {
     this._setCameraTarget(pos, new THREE.Vector3(0, 0.6, 0));
   }
 
-  _syncSeats(players, { showPickedDot = false, revealedResult = null } = {}) {
+  _syncSeats(players, { showPickedDot = false, revealedResult = null, accusedId = null } = {}) {
     const activeIds = new Set(players.map((p) => p.id));
 
     // Remove departed seats
@@ -533,7 +632,7 @@ export class KallanumScene3D {
       seat.nameSprite.material.map = nameTex;
       seat.nameSprite.material.needsUpdate = true;
 
-      // Update revealed role card sprite if round is revealed
+      // Update revealed role card sprite + 3D reveal props if round is revealed
       if (revealedResult && revealedResult.rolesByPlayer?.[p.id]) {
         const roleId = revealedResult.rolesByPlayer[p.id];
         const role = ROLE_MAP[roleId];
@@ -560,6 +659,11 @@ export class KallanumScene3D {
             text: this.lang === 'ml' ? 'നിരപരാധി' : 'INNOCENT',
             bg: '#5c4128'
           };
+        } else if ((revealedResult.crowdBonusByPlayer?.[p.id] || 0) > 0) {
+          badge = {
+            text: '+10 VOTE',
+            bg: '#1976d2'
+          };
         }
 
         const cardTex = createRevealedCardTexture({
@@ -572,14 +676,21 @@ export class KallanumScene3D {
         seat.roleSprite.material.map = cardTex;
         seat.roleSprite.material.needsUpdate = true;
         seat.roleSprite.visible = true;
+
+        this._updateSeatProp(seat, roleId, revealedResult.caught);
       } else {
         seat.roleSprite.visible = false;
+        this._updateSeatProp(seat, null, null);
       }
 
       // Highlight ring state
+      const isSpotlightAccused = accusedId && accusedId === p.id;
       const isAccused = revealedResult && revealedResult.accusedId === p.id;
       const isThiefRevealed = revealedResult && revealedResult.thiefId === p.id;
-      if (isThiefRevealed) {
+      if (isSpotlightAccused) {
+        seat.ring.material.color.set('#e53935');
+        seat.ring.material.opacity = 0.96;
+      } else if (isThiefRevealed) {
         seat.ring.material.color.set('#e04335');
         seat.ring.material.opacity = 0.9;
       } else if (isAccused) {
@@ -595,6 +706,208 @@ export class KallanumScene3D {
         seat.ring.material.opacity = 0;
       }
     });
+  }
+
+  _updateSeatProp(seat, roleId, caught) {
+    const sig = roleId ? `${roleId}:${caught ? '1' : '0'}` : 'none';
+    if (seat.propSignature === sig) return;
+    seat.propSignature = sig;
+
+    // Clean old prop meshes from seat
+    while (seat.headPropGroup.children.length > 0) {
+      seat.headPropGroup.remove(seat.headPropGroup.children[0]);
+    }
+    while (seat.seatPropGroup.children.length > 0) {
+      seat.seatPropGroup.remove(seat.seatPropGroup.children[0]);
+    }
+    this.sirenMeshes = this.sirenMeshes.filter((s) => s.seatId !== seat.playerId);
+    this.jailDrops = this.jailDrops.filter((j) => j.seatId !== seat.playerId);
+
+    if (!roleId) return;
+
+    if (roleId === 'king') {
+      // 3D Royal Golden Crown with colored jewel spheres
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: '#ffca28',
+        emissive: '#6e4500',
+        emissiveIntensity: 0.22,
+        roughness: 0.2,
+        metalness: 0.88
+      });
+      const crown = new THREE.Group();
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.25, 0.16, 20), goldMat);
+      crown.add(band);
+
+      const gemColors = ['#e53935', '#2ca045', '#1976d2', '#ff6d00', '#9c27b0'];
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.18, 6), goldMat);
+        spike.position.set(Math.sin(a) * 0.23, 0.15, Math.cos(a) * 0.23);
+        crown.add(spike);
+
+        const tip = new THREE.Mesh(
+          new THREE.SphereGeometry(0.036, 10, 10),
+          new THREE.MeshStandardMaterial({
+            color: gemColors[i % gemColors.length],
+            emissive: gemColors[i % gemColors.length],
+            emissiveIntensity: 0.25,
+            roughness: 0.15,
+            metalness: 0.4
+          })
+        );
+        tip.position.set(Math.sin(a) * 0.23, 0.24, Math.cos(a) * 0.23);
+        crown.add(tip);
+      }
+      crown.position.y = 0.43;
+      seat.headPropGroup.add(crown);
+    } else if (roleId === 'queen') {
+      // 3D Rose-Gold Tiara with crystal crest
+      const roseMat = new THREE.MeshStandardMaterial({
+        color: '#f4a9b8',
+        emissive: '#6e2236',
+        emissiveIntensity: 0.16,
+        roughness: 0.2,
+        metalness: 0.86
+      });
+      const tiara = new THREE.Group();
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(0.27, 0.032, 10, 24, Math.PI * 1.15),
+        roseMat
+      );
+      arch.rotation.z = -Math.PI * 0.075;
+      arch.rotation.x = -0.35;
+      tiara.add(arch);
+
+      const centerGem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.075, 0),
+        new THREE.MeshStandardMaterial({
+          color: '#e0f7fa',
+          emissive: '#4dd0e1',
+          emissiveIntensity: 0.35,
+          roughness: 0.1,
+          metalness: 0.5
+        })
+      );
+      centerGem.position.set(0, 0.28, 0.12);
+      tiara.add(centerGem);
+
+      [-0.14, 0.14].forEach((gx) => {
+        const sideGem = new THREE.Mesh(
+          new THREE.SphereGeometry(0.035, 10, 10),
+          new THREE.MeshStandardMaterial({ color: '#ec407a', emissive: '#ec407a', emissiveIntensity: 0.3, roughness: 0.15 })
+        );
+        sideGem.position.set(gx, 0.21, 0.15);
+        tiara.add(sideGem);
+      });
+      tiara.position.y = 0.25;
+      seat.headPropGroup.add(tiara);
+    } else if (roleId === 'police') {
+      // 3D Navy Police Cap + Pulsing Red/Blue Siren Beacon
+      const capMat = new THREE.MeshStandardMaterial({ color: '#114488', roughness: 0.38, metalness: 0.12 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#ffca28', roughness: 0.24, metalness: 0.85 });
+
+      const capGroup = new THREE.Group();
+      const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.29, 0.16, 20), capMat);
+      capTop.position.y = 0.06;
+      capGroup.add(capTop);
+
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.06, 20), goldMat);
+      band.position.y = -0.01;
+      capGroup.add(band);
+
+      const visor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 0.03, 18, 1, false, -Math.PI * 0.42, Math.PI * 0.84),
+        new THREE.MeshStandardMaterial({ color: '#0d223c', roughness: 0.3, metalness: 0.25 })
+      );
+      visor.position.set(0, -0.03, 0.22);
+      visor.rotation.x = 0.24;
+      capGroup.add(visor);
+
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.052, 0), goldMat);
+      star.position.set(0, 0.07, 0.33);
+      capGroup.add(star);
+
+      // Pulsing Red/Blue Police Siren Beacon mounted on cap top
+      const sirenRedMat = new THREE.MeshBasicMaterial({ color: '#ff2b2b' });
+      const sirenBlueMat = new THREE.MeshBasicMaterial({ color: '#2b8cff' });
+      const sirenBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.04, 14), new THREE.MeshStandardMaterial({ color: '#222b38', roughness: 0.4 }));
+      sirenBase.position.y = 0.16;
+      capGroup.add(sirenBase);
+
+      const redBulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10, 0, Math.PI), sirenRedMat);
+      redBulb.position.set(0, 0.19, 0);
+      capGroup.add(redBulb);
+
+      const blueBulb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10, Math.PI, Math.PI), sirenBlueMat);
+      blueBulb.position.set(0, 0.19, 0);
+      capGroup.add(blueBulb);
+
+      capGroup.position.y = 0.38;
+      seat.headPropGroup.add(capGroup);
+      this.sirenMeshes.push({ seatId: seat.playerId, redMat: sirenRedMat, blueMat: sirenBlueMat });
+    } else if (roleId === 'thief' && caught) {
+      // 3D Iron Jail Bars Cage dropping dramatically around the caught Thief!
+      const ironMat = new THREE.MeshStandardMaterial({ color: '#2c3745', roughness: 0.42, metalness: 0.78 });
+      const cage = new THREE.Group();
+      const cageR = 0.62;
+      const cageH = 1.95;
+
+      const topRing = new THREE.Mesh(new THREE.TorusGeometry(cageR, 0.045, 10, 24), ironMat);
+      topRing.rotation.x = Math.PI / 2;
+      topRing.position.y = cageH;
+      cage.add(topRing);
+
+      const botRing = new THREE.Mesh(new THREE.TorusGeometry(cageR, 0.045, 10, 24), ironMat);
+      botRing.rotation.x = Math.PI / 2;
+      botRing.position.y = 0.0;
+      cage.add(botRing);
+
+      const barGeo = new THREE.CylinderGeometry(0.032, 0.032, cageH, 8);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const bar = new THREE.Mesh(barGeo, ironMat);
+        bar.position.set(Math.sin(a) * cageR, cageH / 2, Math.cos(a) * cageR);
+        cage.add(bar);
+      }
+
+      // Drop animation starts above the character and slams down!
+      cage.position.y = 3.2;
+      seat.seatPropGroup.add(cage);
+      this.jailDrops.push({ seatId: seat.playerId, mesh: cage, targetY: -0.08, vy: 0 });
+    } else if (roleId === 'thief' && !caught) {
+      // 3D Golden Loot Money Bag beside the escaping Thief!
+      const bagMat = new THREE.MeshStandardMaterial({ color: '#f2c14e', roughness: 0.62, metalness: 0.08 });
+      const tieMat = new THREE.MeshStandardMaterial({ color: '#e53935', roughness: 0.4 });
+      const coinMat = new THREE.MeshStandardMaterial({ color: '#ffd54f', roughness: 0.2, metalness: 0.88 });
+
+      const bag = new THREE.Group();
+      const sack = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), bagMat);
+      sack.scale.set(1.0, 1.12, 0.92);
+      sack.position.y = 0.24;
+      sack.castShadow = true;
+      bag.add(sack);
+
+      const neck = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 8, 16), tieMat);
+      neck.rotation.x = Math.PI / 2;
+      neck.position.y = 0.47;
+      bag.add(neck);
+
+      const topFrill = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.16, 10, 1, true), bagMat);
+      topFrill.position.y = 0.56;
+      topFrill.rotation.x = Math.PI;
+      bag.add(topFrill);
+
+      // Shiny gold coin stack right next to the sack
+      for (let i = 0; i < 4; i++) {
+        const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.025, 16), coinMat);
+        coin.position.set(0.24, 0.02 + i * 0.03, 0.12);
+        bag.add(coin);
+      }
+
+      bag.position.set(0.58, -0.07, 0.26);
+      bag.rotation.y = -0.35;
+      seat.seatPropGroup.add(bag);
+    }
   }
 
   _createSeat(player) {
@@ -634,73 +947,158 @@ export class KallanumScene3D {
     ring.position.y = -0.04;
     group.add(ring);
 
+    // Dark slate trouser/shoe materials for crisp contrast with vibrant Ludo shirts
+    const pantsColor = new THREE.Color(avatar.shirt).multiplyScalar(0.38);
+    const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.58, metalness: 0.04 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: '#1b2838', roughness: 0.32, metalness: 0.14 });
+    const buckleMat = new THREE.MeshStandardMaterial({ color: '#ffca28', roughness: 0.24, metalness: 0.85 });
+
     // Body group (gentle breathing + hover bounce)
     const bodyGroup = new THREE.Group();
     group.add(bodyGroup);
 
-    // Rounded bell/vinyl-toy torso
+    // Sculpted 3D Legs + cute rounded shoes with white soles planted on pedestal (y = -0.07)
+    [-0.155, 0.155].forEach((lx) => {
+      const legGroup = new THREE.Group();
+      legGroup.position.set(lx, 0, 0);
+
+      // Rounded leg / trouser column
+      const leg = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.105, 0.22, 8, 14),
+        pantsMat
+      );
+      leg.position.y = 0.16;
+      leg.castShadow = true;
+      legGroup.add(leg);
+
+      // Glossy rounded shoe toe
+      const shoe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.125, 16, 12),
+        shoeMat
+      );
+      shoe.scale.set(0.95, 0.58, 1.38);
+      shoe.position.set(0, 0.005, 0.07);
+      shoe.castShadow = true;
+      legGroup.add(shoe);
+
+      // Crisp white sneaker sole resting right on pedestal top
+      const sole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.125, 0.036, 16),
+        whiteMat
+      );
+      sole.scale.set(0.96, 1.0, 1.34);
+      sole.position.set(0, -0.052, 0.07);
+      legGroup.add(sole);
+
+      bodyGroup.add(legGroup);
+    });
+
+    // Cute rounded hips/shorts joining both legs cleanly to the torso
+    const hips = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.30, 0.18, 24),
+      pantsMat
+    );
+    hips.position.y = 0.32;
+    hips.castShadow = true;
+    bodyGroup.add(hips);
+
+    // Rounded bell/vinyl-toy torso raised cleanly above legs
     const torso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.40, 0.72, 28),
+      new THREE.CylinderGeometry(0.24, 0.34, 0.56, 28),
       shirtMat
     );
-    torso.position.y = 0.32;
+    torso.position.y = 0.62;
     torso.castShadow = true;
     bodyGroup.add(torso);
+
+    // Waist belt + tiny golden buckle
+    const belt = new THREE.Mesh(
+      new THREE.TorusGeometry(0.325, 0.036, 8, 24),
+      shoeMat
+    );
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.39;
+    bodyGroup.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.075, 0.045), buckleMat);
+    buckle.position.set(0, 0.39, 0.335);
+    bodyGroup.add(buckle);
 
     // Soft rounded shoulder dome
     const shoulders = new THREE.Mesh(
       new THREE.SphereGeometry(0.29, 24, 16),
       shirtMat
     );
-    shoulders.scale.set(1.12, 0.58, 0.92);
-    shoulders.position.y = 0.65;
+    shoulders.scale.set(1.12, 0.54, 0.90);
+    shoulders.position.y = 0.87;
     shoulders.castShadow = true;
     bodyGroup.add(shoulders);
 
     // Collar / Kasavu shawl accent
     const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.24, 0.052, 10, 24),
+      new THREE.TorusGeometry(0.23, 0.048, 10, 24),
       accentMat
     );
     collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.73;
+    collar.position.y = 0.94;
     bodyGroup.add(collar);
 
     // Small decorative shirt button stripe on front (+Z)
     for (let i = 0; i < 2; i++) {
-      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), whiteMat);
-      btn.position.set(0, 0.52 - i * 0.16, 0.30 + i * 0.03);
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), whiteMat);
+      btn.position.set(0, 0.77 - i * 0.16, 0.27 + i * 0.03);
       bodyGroup.add(btn);
     }
 
-    // Little rounded 3D arms + cute skin-tone hands
-    const leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.36, 0.58, 0.04);
-    const leftSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.19, 8, 12), shirtMat);
-    leftSleeve.position.y = -0.1;
-    leftSleeve.rotation.z = 0.28;
-    leftSleeve.castShadow = true;
-    leftArmGroup.add(leftSleeve);
-    const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), skinMat);
-    leftHand.position.set(-0.06, -0.24, 0.02);
-    leftArmGroup.add(leftHand);
-    bodyGroup.add(leftArmGroup);
+    // Articulated 3D arms (upper sleeve + forearm + cuff + hand with thumb!)
+    const buildArm = (side) => {
+      const armGroup = new THREE.Group();
+      armGroup.position.set(side * 0.33, 0.82, 0.02);
 
-    const rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(0.36, 0.58, 0.04);
-    const rightSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.19, 8, 12), shirtMat);
-    rightSleeve.position.y = -0.1;
-    rightSleeve.rotation.z = -0.28;
-    rightSleeve.castShadow = true;
-    rightArmGroup.add(rightSleeve);
-    const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), skinMat);
-    rightHand.position.set(0.06, -0.24, 0.02);
-    rightArmGroup.add(rightHand);
+      // Upper shirt sleeve
+      const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.16, 8, 12), shirtMat);
+      upper.position.set(side * 0.05, -0.09, 0.0);
+      upper.rotation.z = side * -0.34;
+      upper.castShadow = true;
+      armGroup.add(upper);
+
+      // White sleeve cuff trim
+      const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.018, 8, 14), whiteMat);
+      cuff.position.set(side * 0.10, -0.19, 0.02);
+      cuff.rotation.x = Math.PI / 2 + 0.32;
+      armGroup.add(cuff);
+
+      // Skin-tone forearm reaching slightly forward (+Z)
+      const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.15, 8, 12), skinMat);
+      forearm.position.set(side * 0.13, -0.28, 0.07);
+      forearm.rotation.x = 0.55;
+      forearm.rotation.z = side * -0.16;
+      forearm.castShadow = true;
+      armGroup.add(forearm);
+
+      // Cute rounded palm/hand
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 12), skinMat);
+      hand.scale.set(0.95, 1.0, 1.15);
+      hand.position.set(side * 0.15, -0.36, 0.14);
+      armGroup.add(hand);
+
+      // Tiny thumb angled inward toward body
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.042, 6, 8), skinMat);
+      thumb.position.set(side * 0.085, -0.34, 0.165);
+      thumb.rotation.z = side * 0.85;
+      thumb.rotation.x = 0.35;
+      armGroup.add(thumb);
+
+      return armGroup;
+    };
+
+    const leftArmGroup = buildArm(-1);
+    const rightArmGroup = buildArm(1);
+    bodyGroup.add(leftArmGroup);
     bodyGroup.add(rightArmGroup);
 
     // Cute rounded 3D Head!
     const headGroup = new THREE.Group();
-    headGroup.position.y = 1.14;
+    headGroup.position.y = 1.32;
     bodyGroup.add(headGroup);
 
     const headSphere = new THREE.Mesh(
@@ -866,12 +1264,19 @@ export class KallanumScene3D {
       }
     }
 
+    // 3D Reveal Props containers (Crown/Tiara/Police Cap on head, Jail Bars/Money Bag on pedestal)
+    const headPropGroup = new THREE.Group();
+    headGroup.add(headPropGroup);
+
+    const seatPropGroup = new THREE.Group();
+    group.add(seatPropGroup);
+
     // Nameplate sprite above head
     const nameSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })
     );
     nameSprite.scale.set(1.72, 0.53, 1);
-    nameSprite.position.y = 1.96;
+    nameSprite.position.y = 2.28;
     nameSprite.renderOrder = 5;
     group.add(nameSprite);
 
@@ -880,17 +1285,17 @@ export class KallanumScene3D {
       new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })
     );
     roleSprite.scale.set(1.24, 1.54, 1);
-    roleSprite.position.set(0, 2.66, 0);
+    roleSprite.position.set(0, 3.26, 0);
     roleSprite.visible = false;
     roleSprite.renderOrder = 8;
     group.add(roleSprite);
 
     // Generous invisible hit target for easy mobile tapping / desktop clicking
     const hitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.64, 0.64, 2.0, 12),
+      new THREE.CylinderGeometry(0.66, 0.66, 2.35, 12),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hitMesh.position.y = 0.88;
+    hitMesh.position.y = 1.02;
     hitMesh.userData.playerId = player.id;
     group.add(hitMesh);
 
@@ -900,6 +1305,9 @@ export class KallanumScene3D {
       group,
       bodyGroup,
       headGroup,
+      headPropGroup,
+      seatPropGroup,
+      propSignature: 'none',
       leftArmGroup,
       rightArmGroup,
       ring,
@@ -1068,8 +1476,12 @@ export class KallanumScene3D {
       this._setCameraTarget(new THREE.Vector3(0, 10.6 * k, 5.2 * k), new THREE.Vector3(0, 0.2, 0.25));
     } else if (this.phase === 'DISCUSSION') {
       this._focusFromSeat(this.youId, 11.4 * s, 6.4 * s);
+    } else if (this.phase === 'CROWD_VOTE') {
+      this._setCameraTarget(new THREE.Vector3(0, 8.8 * s, 13.8 * s), new THREE.Vector3(0, 0.6, 0));
+    } else if (this.phase === 'SPOTLIGHT' && this.spotlightTargetId) {
+      this.setSpotlight(this.spotlightTargetId);
     } else if (this.phase === 'REVEAL' || this.phase === 'FINISHED') {
-      this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.5, 0));
+      this._setCameraTarget(new THREE.Vector3(0, 9.2 * s, 15.8 * s), new THREE.Vector3(0, 0.6, 0));
     } else {
       this.autoOrbit = true;
     }
@@ -1117,6 +1529,26 @@ export class KallanumScene3D {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.getElapsedTime();
 
+    // Smoothly dim scene lighting during Spotlight Arrest Reveal & restore bright Ludo lighting afterward
+    if (this.hemiLight && this.keyLight && this.rimLight) {
+      const targetHemi = this.spotlightActive ? 0.22 : 1.1;
+      const targetKey = this.spotlightActive ? 0.26 : 1.55;
+      const targetRim = this.spotlightActive ? 0.14 : 0.55;
+      this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, targetHemi, 0.12);
+      this.keyLight.intensity = THREE.MathUtils.lerp(this.keyLight.intensity, targetKey, 0.12);
+      this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, targetRim, 0.12);
+
+      const targetBg = this.spotlightActive ? new THREE.Color('#0c2240') : new THREE.Color('#3b9be8');
+      this.scene.background.lerp(targetBg, 0.1);
+      if (this.scene.fog) this.scene.fog.color.lerp(targetBg, 0.1);
+    }
+    if (this.spotlight && this.spotlightCone) {
+      const targetSpot = this.spotlightActive ? 3.8 : 0;
+      const targetCone = this.spotlightActive ? 0.20 + Math.sin(elapsed * 8) * 0.03 : 0;
+      this.spotlight.intensity = THREE.MathUtils.lerp(this.spotlight.intensity, targetSpot, 0.15);
+      this.spotlightCone.material.opacity = THREE.MathUtils.lerp(this.spotlightCone.material.opacity, targetCone, 0.15);
+    }
+
     // Gentle camera orbit on home & lobby screens (aspect-aware for portrait phones)
     if (this.autoOrbit) {
       const k = this._aspectScale();
@@ -1129,14 +1561,44 @@ export class KallanumScene3D {
     } else if (this.cameraLerp) {
       this.cameraLerp.t = Math.min(1, this.cameraLerp.t + dt * 1.8);
       const ease = 1 - Math.pow(1 - this.cameraLerp.t, 3);
-      this.camera.position.lerp(this.cameraLerp.pos, ease * 0.14);
-      this.controls.target.lerp(this.cameraLerp.lookAt, ease * 0.14);
+      this.camera.position.lerp(this.cameraLerp.pos, ease * 0.16);
+      this.controls.target.lerp(this.cameraLerp.lookAt, ease * 0.16);
       if (this.cameraLerp.t >= 1) this.cameraLerp = null;
+    }
+
+    if (this.spotlightShake > 0.005) {
+      this.camera.position.x += (Math.random() - 0.5) * this.spotlightShake;
+      this.camera.position.y += (Math.random() - 0.5) * this.spotlightShake;
+      this.spotlightShake *= 0.86;
+    }
+
+    // Animate pulsing red/blue Police sirens on REVEAL
+    if (this.sirenMeshes.length) {
+      const redOn = Math.sin(elapsed * 12) > 0;
+      for (const s of this.sirenMeshes) {
+        s.redMat.color.set(redOn ? '#ff2424' : '#5e1414');
+        s.blueMat.color.set(redOn ? '#133a6e' : '#2998ff');
+      }
+    }
+
+    // Animate dropping 3D Iron Jail Bars Cage with satisfying bounce!
+    for (let i = this.jailDrops.length - 1; i >= 0; i--) {
+      const j = this.jailDrops[i];
+      j.vy += 26 * dt;
+      j.mesh.position.y -= j.vy * dt;
+      if (j.mesh.position.y <= j.targetY) {
+        j.mesh.position.y = j.targetY;
+        if (Math.abs(j.vy) > 2.2) {
+          j.vy = -j.vy * 0.28;
+        } else {
+          this.jailDrops.splice(i, 1);
+        }
+      }
     }
 
     // Animate seats (gentle breathing, swaying arms + hover reaction when Police hunts)
     for (const seat of this.seats.values()) {
-      const bob = Math.sin(elapsed * 2.1 + seat.phaseOffset) * 0.035;
+      const bob = Math.sin(elapsed * 2.1 + seat.phaseOffset) * 0.032;
       seat.bodyGroup.position.y = bob;
 
       const isHovered = this.hoveredSeatId === seat.playerId && this.interactiveMode === 'hunt';
@@ -1157,6 +1619,9 @@ export class KallanumScene3D {
       } else if (this.interactiveMode === 'hunt' && seat.playerId !== this.youId) {
         seat.ring.material.color.set('#ffc414');
         seat.ring.material.opacity = 0.35 + Math.sin(elapsed * 3.5 + seat.phaseOffset) * 0.18;
+      } else if (this.phase === 'CROWD_VOTE' && this.lastState?.round?.crowdAccusedId === seat.playerId) {
+        seat.ring.material.color.set('#e53935');
+        seat.ring.material.opacity = 0.55 + Math.sin(elapsed * 6.5) * 0.35;
       }
     }
 
