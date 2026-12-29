@@ -138,7 +138,14 @@ export const I18N = {
     awardMindReader: 'Mind Reader',
     awardMindReaderSub: 'Correct +10 votes',
     awardComeback: 'Comeback Star',
-    awardComebackSub: 'Ranks climbed'
+    awardComebackSub: 'Ranks climbed',
+    audioModeLabel: 'Catch / Escape Audio',
+    audioModeMp3: 'MP3',
+    audioModeSfx: 'SFX',
+    audioModeOff: 'Off',
+    audioHintMp3: 'Plays custom MP3 clips on announce, catch & escape (built-in SFX if none).',
+    audioHintSfx: 'Skips custom MP3 clips; plays short built-in sounds only.',
+    audioHintOff: 'No announce, catch, or escape audio for this match.'
   },
   ml: {
     appTitle: 'കള്ളനും പോലീസും',
@@ -277,7 +284,14 @@ export const I18N = {
     awardMindReader: 'ബുദ്ധിശാലി',
     awardMindReaderSub: 'ശരിയായ +10 വോട്ടുകൾ',
     awardComeback: 'അട്ടിമറി വീരൻ',
-    awardComebackSub: 'മുന്നേറിയ സ്ഥാനങ്ങൾ'
+    awardComebackSub: 'മുന്നേറിയ സ്ഥാനങ്ങൾ',
+    audioModeLabel: 'കള്ളൻ / പോലീസ് ശബ്ദം',
+    audioModeMp3: 'MP3',
+    audioModeSfx: 'SFX',
+    audioModeOff: 'വേണ്ട',
+    audioHintMp3: 'അപ്‌ലോഡ് ചെയ്ത MP3 കേൾപ്പിക്കും (ഇല്ലെങ്കിൽ സാധാരണ ശബ്ദം).',
+    audioHintSfx: 'MP3 വേണ്ട; ചെറിയ സാധാരണ ശബ്ദം മാത്രം.',
+    audioHintOff: 'പിടികൂടുമ്പോഴും രക്ഷപ്പെടുമ്പോഴും ശബ്ദം ഉണ്ടാവില്ല.'
   }
 };
 

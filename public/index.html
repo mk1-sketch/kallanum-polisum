@@ -409,6 +409,16 @@
               <option value="60">60s</option>
             </select>
           </div>
+
+          <div class="setting-item" id="row-audio-mode">
+            <label id="lbl-audio-mode">Catch / Escape Audio</label>
+            <div class="segmented" id="seg-audio-mode">
+              <button type="button" data-value="mp3" class="active" id="btn-audio-mp3">MP3</button>
+              <button type="button" data-value="sfx" id="btn-audio-sfx">SFX</button>
+              <button type="button" data-value="off" id="btn-audio-off">Off</button>
+            </div>
+            <p class="setting-hint" id="audio-mode-hint">Plays custom MP3 clips on announce, catch &amp; escape (built-in SFX if none).</p>
+          </div>
         </div>
 
         <div class="lobby-roles-preview">

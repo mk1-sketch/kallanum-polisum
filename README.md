@@ -68,6 +68,7 @@ Before starting, the Host can configure **Game Settings**:
   - **Random (100–200)** — picks a random multiple of 10 each round.
 - **Auto-Pick Fallback:** `Off`, `30s`, or `60s` (automatically picks remaining slips in Manual mode if someone takes too long).
 - **Accusation Timer:** `Off`, `30s`, or `60s` (adds a live ticking countdown for Police to arrest; pulses red with ticks in the last 10 seconds and auto-picks a suspect if time runs out).
+- **Catch / Escape Audio:** Choose **`MP3`** *(plays your uploaded clips, with built-in SFX fallback)*, **`SFX`** *(skips custom MP3s and plays short built-in sounds only)*, or **`Off`** *(no announce, catch, or escape audio for the match)*.
 - **Add Test Bot:** Want to test solo or fill seats? Click **Add Test Bot** (and **Clear Bots** to remove them). At least **3 players total** are required to click **Start Game**.
 
 ### Step C — Round Flow

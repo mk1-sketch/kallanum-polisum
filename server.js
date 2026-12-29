@@ -178,13 +178,17 @@ function sanitizeSettings(input = {}) {
   const accusationSeconds = [0, 30, 60].includes(Number(input.accusationSeconds))
     ? Number(input.accusationSeconds)
     : 0;
+  const audioMode = ['mp3', 'sfx', 'off'].includes(input.audioMode)
+    ? input.audioMode
+    : 'mp3';
   return {
     totalRounds: rounds,
     pickMode,
     policePointsMode,
     policePointsValue,
     autoPickSeconds,
-    accusationSeconds
+    accusationSeconds,
+    audioMode
   };
 }
 

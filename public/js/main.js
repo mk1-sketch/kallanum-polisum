@@ -170,6 +170,10 @@ function applyTranslations() {
   $('opt-timer-off').textContent = t(lang, 'timerOff');
   $('lbl-accusation-timer').textContent = t(lang, 'accusationTimerLabel');
   $('opt-accuse-timer-off').textContent = t(lang, 'timerOff');
+  $('lbl-audio-mode').textContent = t(lang, 'audioModeLabel');
+  $('btn-audio-mp3').textContent = t(lang, 'audioModeMp3');
+  $('btn-audio-sfx').textContent = t(lang, 'audioModeSfx');
+  $('btn-audio-off').textContent = t(lang, 'audioModeOff');
   $('lbl-roles-in-play').textContent = t(lang, 'rolesInPlay');
   $('lbl-start-game').textContent = t(lang, 'startGame');
   $('lbl-start-game-mobile').textContent = t(lang, 'startGame');
@@ -425,6 +429,18 @@ function renderLobby() {
 
   $('sel-accusation-timer').value = String(s.accusationSeconds || 0);
   $('sel-accusation-timer').disabled = !isHost;
+
+  const audioMode = ['mp3', 'sfx', 'off'].includes(s.audioMode) ? s.audioMode : 'mp3';
+  $('btn-audio-mp3').classList.toggle('active', audioMode === 'mp3');
+  $('btn-audio-sfx').classList.toggle('active', audioMode === 'sfx');
+  $('btn-audio-off').classList.toggle('active', audioMode === 'off');
+  $('btn-audio-mp3').disabled = !isHost;
+  $('btn-audio-sfx').disabled = !isHost;
+  $('btn-audio-off').disabled = !isHost;
+  $('audio-mode-hint').textContent = t(
+    lang,
+    audioMode === 'off' ? 'audioHintOff' : audioMode === 'sfx' ? 'audioHintSfx' : 'audioHintMp3'
+  );
 
   // Roles preview matching current player count
   const previewCount = Math.max(3, Math.min(15, count));
@@ -967,6 +983,7 @@ socket.on('room:state', (state) => {
   }
 
   roomState = state;
+  sfx.setRoomAudioMode(state.settings?.audioMode || 'mp3');
   renderAll();
   scene3d.updateState(roomState, lang);
 
@@ -1020,6 +1037,7 @@ socket.on('round:revealed', (result) => {
 
 socket.on('room:kicked', () => {
   clearTimeout(spotlightVerdictTimer);
+  sfx.setRoomAudioMode('mp3');
   sfx.stopActive();
   clearSession();
   roomState = null;
@@ -1169,6 +1187,9 @@ $('range-police-value').addEventListener('change', (e) => {
 });
 $('sel-timer').addEventListener('change', (e) => emitSettings({ autoPickSeconds: Number(e.target.value) }));
 $('sel-accusation-timer').addEventListener('change', (e) => emitSettings({ accusationSeconds: Number(e.target.value) }));
+$('btn-audio-mp3').addEventListener('click', () => { sfx.playClick(); emitSettings({ audioMode: 'mp3' }); });
+$('btn-audio-sfx').addEventListener('click', () => { sfx.playClick(); emitSettings({ audioMode: 'sfx' }); });
+$('btn-audio-off').addEventListener('click', () => { sfx.playClick(); emitSettings({ audioMode: 'off' }); });
 
 function startGame() {
   sfx.playClick();
@@ -1260,6 +1281,7 @@ $('btn-sound').addEventListener('click', toggleSound);
 $('mm-sound').addEventListener('click', () => { toggleSound(); closeMobileMenu(); });
 
 function leaveRoom() {
+  sfx.setRoomAudioMode('mp3');
   sfx.stopActive();
   closeMobileMenu();
   socket.emit('room:leave');

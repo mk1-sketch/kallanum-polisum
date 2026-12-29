@@ -12,6 +12,14 @@ class SoundFX {
     this.roomUrls = {};     // slot -> blob/data URL uploaded by room host
     this.activeAudio = null;
     this.unlocked = false;
+    this.roomAudioMode = 'mp3'; // 'mp3' | 'sfx' | 'off'
+  }
+
+  setRoomAudioMode(mode) {
+    this.roomAudioMode = ['mp3', 'sfx', 'off'].includes(mode) ? mode : 'mp3';
+    if (this.roomAudioMode === 'off') {
+      this.stopActive();
+    }
   }
 
   ensure() {
@@ -92,7 +100,11 @@ class SoundFX {
   }
 
   playCustomSlot(slot, fallbackFn) {
-    if (this.muted) return;
+    if (this.muted || this.roomAudioMode === 'off') return;
+    if (this.roomAudioMode === 'sfx') {
+      fallbackFn();
+      return;
+    }
     const src = this.getCustomSource(slot);
     if (!src) {
       fallbackFn();
