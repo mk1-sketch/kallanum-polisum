@@ -282,134 +282,348 @@ export function createRevealedCardTexture({ role, points, lang, badge }) {
   return tex;
 }
 
-export function createAvatarFaceTexture(avatar) {
-  const c = makeCanvas(256, 256);
-  const ctx = c.getContext('2d');
-
-  // Warm background disc matching shirt complement
-  ctx.fillStyle = '#fbf0d9';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Head skin base (front half of sphere maps to center)
-  ctx.fillStyle = avatar.skin;
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Soft blush cheeks
-  ctx.fillStyle = 'rgba(210, 92, 74, 0.22)';
-  ctx.beginPath();
-  ctx.ellipse(78, 152, 18, 11, 0, 0, Math.PI * 2);
-  ctx.ellipse(178, 152, 18, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Hair cap
-  ctx.fillStyle = avatar.hair;
-  ctx.beginPath();
-  ctx.arc(128, 92, 132, Math.PI, Math.PI * 2);
-  ctx.lineTo(256, 98);
-  ctx.quadraticCurveTo(185, 62, 128, 78);
-  ctx.quadraticCurveTo(70, 62, 0, 98);
-  ctx.closePath();
-  ctx.fill();
-
-  // Eyes (bright, expressive)
-  ctx.fillStyle = '#1c120d';
-  ctx.beginPath();
-  ctx.arc(96, 122, 12, 0, Math.PI * 2);
-  ctx.arc(160, 122, 12, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Eye sparkles
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.arc(100, 118, 4.5, 0, Math.PI * 2);
-  ctx.arc(164, 118, 4.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Eyebrows
-  ctx.strokeStyle = avatar.hair;
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(80, 100);
-  ctx.quadraticCurveTo(96, 92, 112, 100);
-  ctx.moveTo(144, 100);
-  ctx.quadraticCurveTo(160, 92, 176, 100);
-  ctx.stroke();
-
-  // Nose
-  ctx.strokeStyle = 'rgba(72, 36, 18, 0.35)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(128, 124);
-  ctx.quadraticCurveTo(136, 146, 124, 150);
-  ctx.stroke();
-
-  // Friendly smile
-  ctx.strokeStyle = '#682d20';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(128, 156, 26, 0.22 * Math.PI, 0.78 * Math.PI);
-  ctx.stroke();
-
-  // Accessories
-  if (avatar.accessory === 'mustache') {
+function paintFaceFeatures(ctx, avatar, cx = 128, cy = 128) {
+  // Subtle forehead hair fringe (real 3D hair sits above/behind!)
+  if (!avatar.hat || avatar.hat === 'mullapoo') {
     ctx.fillStyle = avatar.hair;
     ctx.beginPath();
-    ctx.moveTo(128, 158);
-    ctx.quadraticCurveTo(100, 148, 86, 168);
-    ctx.quadraticCurveTo(108, 170, 128, 164);
-    ctx.quadraticCurveTo(148, 170, 170, 168);
-    ctx.quadraticCurveTo(156, 148, 128, 158);
-    ctx.fill();
-  } else if (avatar.accessory === 'bindi') {
-    ctx.fillStyle = '#c22929';
-    ctx.beginPath();
-    ctx.arc(128, 96, 7, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (avatar.accessory === 'glasses') {
-    ctx.strokeStyle = '#2d1c10';
-    ctx.lineWidth = 6;
-    roundRect(ctx, 74, 104, 44, 34, 9);
-    ctx.stroke();
-    roundRect(ctx, 138, 104, 44, 34, 9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(118, 120);
-    ctx.lineTo(138, 120);
-    ctx.stroke();
-  } else if (avatar.accessory === 'flower') {
-    ctx.fillStyle = '#fff5d6';
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(184 + Math.cos(a) * 10, 82 + Math.sin(a) * 10, 6, 0, Math.PI * 2);
-      ctx.fill();
+    if (avatar.hairStyle === 'bob' || avatar.hairStyle === 'long') {
+      ctx.arc(cx, cy - 30, 118, Math.PI, Math.PI * 2);
+      ctx.lineTo(cx + 118, cy - 10);
+      ctx.quadraticCurveTo(cx + 42, cy - 58, cx, cy - 42);
+      ctx.quadraticCurveTo(cx - 42, cy - 58, cx - 118, cy - 10);
+    } else if (avatar.hairStyle === 'swoop' || avatar.hairStyle === 'wavy') {
+      ctx.arc(cx, cy - 34, 116, Math.PI, Math.PI * 2);
+      ctx.quadraticCurveTo(cx + 35, cy - 42, cx - 22, cy - 64);
+      ctx.quadraticCurveTo(cx - 75, cy - 46, cx - 116, cy - 18);
+    } else {
+      ctx.arc(cx, cy - 38, 114, Math.PI, Math.PI * 2);
+      ctx.quadraticCurveTo(cx + 30, cy - 52, cx, cy - 66);
+      ctx.quadraticCurveTo(cx - 35, cy - 52, cx - 114, cy - 28);
     }
-    ctx.fillStyle = '#e3a936';
-    ctx.beginPath();
-    ctx.arc(184, 82, 5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (avatar.accessory === 'turban') {
-    ctx.fillStyle = avatar.accent;
-    ctx.fillRect(0, 0, 256, 74);
-    ctx.strokeStyle = '#8f5b12';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(0, 62);
-    ctx.quadraticCurveTo(128, 42, 256, 62);
-    ctx.stroke();
-  } else if (avatar.accessory === 'cap') {
-    ctx.fillStyle = '#1e5078';
-    ctx.fillRect(0, 0, 256, 72);
-    ctx.fillStyle = '#143854';
-    ctx.beginPath();
-    ctx.ellipse(128, 74, 98, 16, 0, 0, Math.PI * 2);
+    ctx.closePath();
     ctx.fill();
   }
 
+  // Warm rosy blush cheeks
+  ctx.fillStyle = 'rgba(235, 92, 92, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 52, cy + 20, 20, 12, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 52, cy + 20, 20, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eyebrows (expressive arch!)
+  ctx.strokeStyle = avatar.hair;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 54, cy - 26);
+  ctx.quadraticCurveTo(cx - 34, cy - (avatar.expression === 'smirk' ? 38 : 34), cx - 16, cy - 26);
+  ctx.moveTo(cx + 16, cy - 26);
+  ctx.quadraticCurveTo(cx + 34, cy - (avatar.expression === 'wink' ? 30 : 35), cx + 54, cy - 26);
+  ctx.stroke();
+
+  // Eyes (glossy cartoon sclera + dark pupil + double sparkle, or wink!)
+  const drawEye = (ex, ey, isWink) => {
+    if (isWink) {
+      ctx.strokeStyle = '#1d1410';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.arc(ex, ey + 4, 15, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      return;
+    }
+    // Crisp white sclera
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 16, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2d1c12';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Dark expressive pupil
+    ctx.fillStyle = '#1b130e';
+    ctx.beginPath();
+    ctx.arc(ex, ey + 1, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Double glossy highlights
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex + 3.5, ey - 3.5, 4, 0, Math.PI * 2);
+    ctx.arc(ex - 3.5, ey + 4, 2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  drawEye(cx - 34, cy - 2, false);
+  drawEye(cx + 34, cy - 2, avatar.expression === 'wink');
+
+  // Cute button nose
+  ctx.fillStyle = 'rgba(130, 62, 32, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 16, 8, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Beard (full neat beard drawn behind mouth)
+  if (avatar.accessory === 'beard') {
+    ctx.fillStyle = avatar.hair;
+    ctx.beginPath();
+    ctx.moveTo(cx - 64, cy + 12);
+    ctx.quadraticCurveTo(cx - 68, cy + 92, cx, cy + 98);
+    ctx.quadraticCurveTo(cx + 68, cy + 92, cx + 64, cy + 12);
+    ctx.quadraticCurveTo(cx + 46, cy + 44, cx, cy + 36);
+    ctx.quadraticCurveTo(cx - 46, cy + 44, cx - 64, cy + 12);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Mouth expressions
+  if (avatar.expression === 'laugh') {
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.arc(cx, cy + 34, 28, 0.08 * Math.PI, 0.92 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(cx - 22, cy + 36, 44, 9);
+    ctx.fillStyle = '#ef6f6c';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 54, 14, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (avatar.expression === 'grin') {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#5c2618';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 34, 25, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (avatar.expression === 'smirk') {
+    ctx.strokeStyle = '#5c2618';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy + 40);
+    ctx.quadraticCurveTo(cx + 6, cy + 48, cx + 26, cy + 30);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = '#682d20';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 30, 24, 0.18 * Math.PI, 0.82 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Kerala mustache!
+  if (avatar.accessory === 'mustache' || avatar.accessory === 'beard') {
+    ctx.fillStyle = avatar.hair;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 28);
+    ctx.quadraticCurveTo(cx - 24, cy + 16, cx - 44, cy + 36);
+    ctx.quadraticCurveTo(cx - 18, cy + 42, cx, cy + 35);
+    ctx.quadraticCurveTo(cx + 18, cy + 42, cx + 44, cy + 36);
+    ctx.quadraticCurveTo(cx + 24, cy + 16, cx, cy + 28);
+    ctx.fill();
+  }
+
+  // Bindi
+  if (avatar.accessory === 'bindi') {
+    ctx.fillStyle = '#d32f2f';
+    ctx.beginPath();
+    ctx.arc(cx, cy - 30, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffebee';
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy - 32, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Round glasses or stylish aviator shades
+  if (avatar.accessory === 'glasses') {
+    ctx.strokeStyle = '#12263f';
+    ctx.lineWidth = 6;
+    ctx.fillStyle = 'rgba(200, 232, 255, 0.22)';
+    ctx.beginPath();
+    ctx.arc(cx - 34, cy - 2, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 34, cy - 2, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, cy - 2);
+    ctx.lineTo(cx + 12, cy - 2);
+    ctx.stroke();
+  } else if (avatar.accessory === 'shades') {
+    ctx.fillStyle = '#12263f';
+    ctx.strokeStyle = '#ffc414';
+    ctx.lineWidth = 4;
+    roundRect(ctx, cx - 58, cy - 18, 48, 32, 10);
+    ctx.fill();
+    ctx.stroke();
+    roundRect(ctx, cx + 10, cy - 18, 48, 32, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy - 4);
+    ctx.lineTo(cx + 10, cy - 4);
+    ctx.stroke();
+    // Glossy white streak
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 48, cy - 10);
+    ctx.lineTo(cx - 36, cy + 4);
+    ctx.moveTo(cx + 20, cy - 10);
+    ctx.lineTo(cx + 32, cy + 4);
+    ctx.stroke();
+  }
+
+  // Cute jasmine flower clip
+  if (avatar.accessory === 'flower') {
+    ctx.fillStyle = '#fffde7';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + 58 + Math.cos(a) * 11, cy - 42 + Math.sin(a) * 11, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffb300';
+    ctx.beginPath();
+    ctx.arc(cx + 58, cy - 42, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export function createAvatarFaceTexture(avatar) {
+  const c = makeCanvas(256, 256);
+  const ctx = c.getContext('2d');
+  // Warm smooth skin fill so the face disc merges seamlessly into the 3D head
+  ctx.fillStyle = avatar.skin;
+  ctx.fillRect(0, 0, 256, 256);
+  paintFaceFeatures(ctx, avatar, 128, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+const portraitCache = new Map();
+
+/**
+ * Generates a crisp circular 2D portrait dataURL matching the exact 3D character!
+ */
+export function getAvatarPortraitUrl(avatar) {
+  if (!avatar) return '';
+  if (portraitCache.has(avatar.id)) return portraitCache.get(avatar.id);
+
+  const c = makeCanvas(160, 160);
+  const ctx = c.getContext('2d');
+
+  // Vibrant background circle
+  ctx.fillStyle = avatar.bg || '#e6f2fe';
+  ctx.fillRect(0, 0, 160, 160);
+
+  // Shoulders wearing outfit
+  ctx.fillStyle = avatar.shirt;
+  ctx.beginPath();
+  ctx.ellipse(80, 154, 58, 42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#12263f';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Back hair silhouette for long/bob/bun/twintails
+  ctx.fillStyle = avatar.hair;
+  if (avatar.hairStyle === 'long' || avatar.hairStyle === 'bob') {
+    ctx.beginPath();
+    ctx.roundRect(28, 34, 104, 86, 40);
+    ctx.fill();
+  } else if (avatar.hairStyle === 'twintails') {
+    ctx.beginPath();
+    ctx.arc(26, 76, 20, 0, Math.PI * 2);
+    ctx.arc(134, 76, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = avatar.accent || '#ffca28';
+    ctx.fillRect(28, 56, 12, 8);
+    ctx.fillRect(120, 56, 12, 8);
+  } else if (avatar.hairStyle === 'bun') {
+    ctx.beginPath();
+    ctx.arc(80, 26, 22, 0, Math.PI * 2);
+    ctx.fill();
+    if (avatar.hat === 'mullapoo') {
+      ctx.fillStyle = '#fffde7';
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI + (i / 6) * Math.PI;
+        ctx.beginPath();
+        ctx.arc(80 + Math.cos(a) * 20, 32 + Math.sin(a) * 14, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Head circle with cute ears
+  ctx.fillStyle = avatar.skin;
+  ctx.beginPath();
+  ctx.arc(32, 82, 11, 0, Math.PI * 2);
+  ctx.arc(128, 82, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(80, 78, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#12263f';
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  // Gold earrings for Anjali
+  if (avatar.accessory === 'earrings') {
+    ctx.fillStyle = '#ffc414';
+    ctx.beginPath();
+    ctx.arc(30, 96, 6, 0, Math.PI * 2);
+    ctx.arc(130, 96, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Scale and reuse exact face painting routine!
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(80, 78, 46, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.translate(80, 78);
+  ctx.scale(0.38, 0.38);
+  paintFaceFeatures(ctx, avatar, 0, 0);
+  ctx.restore();
+
+  // Hats drawn on top
+  if (avatar.hat === 'turban') {
+    ctx.fillStyle = avatar.accent || '#ffd54f';
+    ctx.strokeStyle = '#12263f';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(80, 42, 50, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2ca045';
+    ctx.beginPath();
+    ctx.arc(80, 42, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (avatar.hat === 'cap') {
+    ctx.fillStyle = avatar.shirt;
+    ctx.strokeStyle = '#12263f';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(80, 50, 47, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(80, 50, 54, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const url = c.toDataURL('image/png');
+  portraitCache.set(avatar.id, url);
+  return url;
 }
 
 export function createNameplateTexture({ name, score, isYou, isHost, hasPicked, showPickedDot, policeAnnounced, isBot }) {

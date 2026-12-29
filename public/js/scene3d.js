@@ -600,110 +600,277 @@ export class KallanumScene3D {
     const avatar = AVATAR_MAP[player.avatarId] || AVATAR_MAP.av1;
     const group = new THREE.Group();
 
-    // Base pedestal ring on ground/table edge height
+    const skinMat = new THREE.MeshStandardMaterial({ color: avatar.skin, roughness: 0.56, metalness: 0.02 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: avatar.hair, roughness: 0.62, metalness: 0.04 });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: avatar.shirt, roughness: 0.42, metalness: 0.06 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: avatar.accent, roughness: 0.36, metalness: 0.18 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.35, metalness: 0.05 });
+
+    // Vibrant Ludo pawn pedestal base matching player's outfit + crisp white rim stripe
     const stool = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.46, 0.52, 0.24, 24),
-      new THREE.MeshStandardMaterial({ color: '#4d2b16', roughness: 0.52 })
+      new THREE.CylinderGeometry(0.46, 0.54, 0.22, 28),
+      shirtMat
     );
     stool.position.y = -0.18;
     stool.castShadow = true;
     stool.receiveShadow = true;
     group.add(stool);
 
-    // Selection/status brass ring
+    const baseStripe = new THREE.Mesh(
+      new THREE.TorusGeometry(0.50, 0.042, 10, 28),
+      whiteMat
+    );
+    baseStripe.rotation.x = Math.PI / 2;
+    baseStripe.position.y = -0.09;
+    group.add(baseStripe);
+
+    // Selection/status ring
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.62, 0.048, 12, 32),
-      new THREE.MeshBasicMaterial({ color: '#f0cb78', transparent: true, opacity: 0 })
+      new THREE.TorusGeometry(0.66, 0.052, 12, 32),
+      new THREE.MeshBasicMaterial({ color: '#ffc414', transparent: true, opacity: 0 })
     );
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = -0.05;
+    ring.position.y = -0.04;
     group.add(ring);
 
-    // Body group (for gentle breathing & hover tilt)
+    // Body group (gentle breathing + hover bounce)
     const bodyGroup = new THREE.Group();
     group.add(bodyGroup);
 
-    // Stylized rounded wooden figurine torso wearing player's shirt color
+    // Rounded bell/vinyl-toy torso
     const torso = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.42, 0.82, 24),
-      new THREE.MeshStandardMaterial({
-        color: avatar.shirt,
-        roughness: 0.55,
-        metalness: 0.04
-      })
+      new THREE.CylinderGeometry(0.24, 0.40, 0.72, 28),
+      shirtMat
     );
-    torso.position.y = 0.34;
+    torso.position.y = 0.32;
     torso.castShadow = true;
     bodyGroup.add(torso);
 
-    // Kasavu shawl shoulder collar accent
+    // Soft rounded shoulder dome
+    const shoulders = new THREE.Mesh(
+      new THREE.SphereGeometry(0.29, 24, 16),
+      shirtMat
+    );
+    shoulders.scale.set(1.12, 0.58, 0.92);
+    shoulders.position.y = 0.65;
+    shoulders.castShadow = true;
+    bodyGroup.add(shoulders);
+
+    // Collar / Kasavu shawl accent
     const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.28, 0.055, 10, 24),
-      new THREE.MeshStandardMaterial({ color: avatar.accent, roughness: 0.45 })
+      new THREE.TorusGeometry(0.24, 0.052, 10, 24),
+      accentMat
     );
     collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.72;
+    collar.position.y = 0.73;
     bodyGroup.add(collar);
 
-    // Head sphere + crisp painted face disc facing +Z (inward toward the table!)
+    // Small decorative shirt button stripe on front (+Z)
+    for (let i = 0; i < 2; i++) {
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), whiteMat);
+      btn.position.set(0, 0.52 - i * 0.16, 0.30 + i * 0.03);
+      bodyGroup.add(btn);
+    }
+
+    // Little rounded 3D arms + cute skin-tone hands
+    const leftArmGroup = new THREE.Group();
+    leftArmGroup.position.set(-0.36, 0.58, 0.04);
+    const leftSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.19, 8, 12), shirtMat);
+    leftSleeve.position.y = -0.1;
+    leftSleeve.rotation.z = 0.28;
+    leftSleeve.castShadow = true;
+    leftArmGroup.add(leftSleeve);
+    const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), skinMat);
+    leftHand.position.set(-0.06, -0.24, 0.02);
+    leftArmGroup.add(leftHand);
+    bodyGroup.add(leftArmGroup);
+
+    const rightArmGroup = new THREE.Group();
+    rightArmGroup.position.set(0.36, 0.58, 0.04);
+    const rightSleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.19, 8, 12), shirtMat);
+    rightSleeve.position.y = -0.1;
+    rightSleeve.rotation.z = -0.28;
+    rightSleeve.castShadow = true;
+    rightArmGroup.add(rightSleeve);
+    const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.082, 14, 12), skinMat);
+    rightHand.position.set(0.06, -0.24, 0.02);
+    rightArmGroup.add(rightHand);
+    bodyGroup.add(rightArmGroup);
+
+    // Cute rounded 3D Head!
     const headGroup = new THREE.Group();
-    headGroup.position.y = 1.12;
+    headGroup.position.y = 1.14;
     bodyGroup.add(headGroup);
 
     const headSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(0.37, 28, 22),
-      new THREE.MeshStandardMaterial({ color: avatar.hair, roughness: 0.65 })
+      new THREE.SphereGeometry(0.39, 32, 24),
+      skinMat
     );
-    headSphere.scale.set(1, 1, 0.68);
     headSphere.castShadow = true;
     headGroup.add(headSphere);
 
+    // Cute 3D ears
+    const earGeo = new THREE.SphereGeometry(0.095, 14, 12);
+    const leftEar = new THREE.Mesh(earGeo, skinMat);
+    leftEar.position.set(-0.37, -0.02, -0.02);
+    leftEar.scale.set(0.75, 1.0, 0.65);
+    headGroup.add(leftEar);
+    const rightEar = new THREE.Mesh(earGeo, skinMat);
+    rightEar.position.set(0.37, -0.02, -0.02);
+    rightEar.scale.set(0.75, 1.0, 0.65);
+    headGroup.add(rightEar);
+
+    // Gold jhumka earrings for Anjali
+    if (avatar.accessory === 'earrings') {
+      const goldMat = new THREE.MeshStandardMaterial({ color: '#ffc414', roughness: 0.25, metalness: 0.85 });
+      const lGem = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), goldMat);
+      lGem.position.set(-0.39, -0.14, 0.0);
+      headGroup.add(lGem);
+      const rGem = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), goldMat);
+      rGem.position.set(0.39, -0.14, 0.0);
+      headGroup.add(rGem);
+    }
+
+    // Crisp painted front face seamlessly fitted onto front (+Z) of head
     const faceTex = createAvatarFaceTexture(avatar);
     const facePlate = new THREE.Mesh(
-      new THREE.CircleGeometry(0.35, 32),
+      new THREE.SphereGeometry(0.394, 28, 20, Math.PI * 0.5 - Math.PI * 0.34, Math.PI * 0.68, Math.PI * 0.22, Math.PI * 0.56),
       new THREE.MeshStandardMaterial({
         map: faceTex,
-        roughness: 0.5,
-        metalness: 0.02
+        roughness: 0.55,
+        metalness: 0.01
       })
     );
-    facePlate.position.z = 0.27;
     headGroup.add(facePlate);
 
-    // Back-side face medallion sitting proud of the head sphere so orbiting behind players stays crisp
-    const backFacePlate = new THREE.Mesh(
-      new THREE.CircleGeometry(0.33, 32),
-      new THREE.MeshStandardMaterial({
-        map: faceTex,
-        roughness: 0.5
-      })
-    );
-    backFacePlate.rotation.y = Math.PI;
-    backFacePlate.position.z = -0.27;
-    headGroup.add(backFacePlate);
+    // Real 3D hair & headgear sculpted per character!
+    if (avatar.hat === 'turban') {
+      // Regal golden layered turban + emerald jewel brooch (Vishnu!)
+      const turbanMat = new THREE.MeshStandardMaterial({ color: avatar.accent, roughness: 0.42, metalness: 0.16 });
+      const turbanMain = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 18), turbanMat);
+      turbanMain.scale.set(1.06, 0.72, 1.08);
+      turbanMain.position.set(0, 0.22, -0.02);
+      turbanMain.castShadow = true;
+      headGroup.add(turbanMain);
 
-    const backFaceRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.33, 0.024, 10, 32),
-      new THREE.MeshStandardMaterial({ color: '#d4a24c', roughness: 0.3, metalness: 0.8 })
-    );
-    backFaceRim.rotation.y = Math.PI;
-    backFaceRim.position.z = -0.27;
-    headGroup.add(backFaceRim);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.068, 10, 24), turbanMat);
+      band.rotation.x = Math.PI / 2 - 0.18;
+      band.position.set(0, 0.17, 0.02);
+      headGroup.add(band);
 
-    // Brass frame rim around front face
-    const faceRim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.35, 0.025, 10, 32),
-      new THREE.MeshStandardMaterial({ color: '#d4a24c', roughness: 0.3, metalness: 0.8 })
-    );
-    faceRim.position.z = 0.27;
-    headGroup.add(faceRim);
+      const jewel = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.08, 0),
+        new THREE.MeshStandardMaterial({ color: '#2ca045', roughness: 0.18, metalness: 0.65 })
+      );
+      jewel.position.set(0, 0.27, 0.40);
+      headGroup.add(jewel);
+    } else if (avatar.hat === 'cap') {
+      // Sporty baseball cap + visor (Deepak, Gokul!)
+      const capCrown = new THREE.Mesh(
+        new THREE.SphereGeometry(0.41, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
+        shirtMat
+      );
+      capCrown.position.y = 0.07;
+      capCrown.castShadow = true;
+      headGroup.add(capCrown);
+
+      const brim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.34, 0.34, 0.04, 20, 1, false, -Math.PI * 0.45, Math.PI * 0.9),
+        shirtMat
+      );
+      brim.position.set(0, 0.11, 0.24);
+      brim.rotation.x = 0.18;
+      headGroup.add(brim);
+
+      const capBtn = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), accentMat);
+      capBtn.position.set(0, 0.47, 0);
+      headGroup.add(capBtn);
+    } else {
+      // Back hair dome covering back/top of head naturally
+      const backHair = new THREE.Mesh(
+        new THREE.SphereGeometry(0.405, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.68),
+        hairMat
+      );
+      backHair.rotation.x = -0.36;
+      backHair.position.set(0, 0.03, -0.04);
+      backHair.castShadow = true;
+      headGroup.add(backHair);
+
+      if (avatar.hairStyle === 'spiky') {
+        const spikeGeo = new THREE.ConeGeometry(0.11, 0.28, 8);
+        [[-0.14, 0.42, 0.08, 0.25], [0, 0.46, 0.1, 0], [0.14, 0.42, 0.08, -0.25]].forEach(([x, y, z, rz]) => {
+          const sp = new THREE.Mesh(spikeGeo, hairMat);
+          sp.position.set(x, y, z);
+          sp.rotation.set(0.35, 0, rz);
+          headGroup.add(sp);
+        });
+      } else if (avatar.hairStyle === 'swoop' || avatar.hairStyle === 'wavy') {
+        const swoop = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), hairMat);
+        swoop.scale.set(1.35, 0.55, 0.9);
+        swoop.position.set(0.05, 0.36, 0.16);
+        swoop.rotation.z = -0.22;
+        headGroup.add(swoop);
+      } else if (avatar.hairStyle === 'curly') {
+        [[-0.22, 0.33, 0.12], [0, 0.39, 0.08], [0.22, 0.33, 0.12], [-0.28, 0.22, -0.08], [0.28, 0.22, -0.08], [0, 0.32, -0.22]].forEach(([x, y, z]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), hairMat);
+          puff.position.set(x, y, z);
+          headGroup.add(puff);
+        });
+      } else if (avatar.hairStyle === 'bun') {
+        const bun = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 14), hairMat);
+        bun.position.set(0, 0.06, -0.44);
+        bun.castShadow = true;
+        headGroup.add(bun);
+
+        // Iconic white Kerala mullapoo jasmine garland around the bun!
+        if (avatar.hat === 'mullapoo') {
+          const jasmineMat = new THREE.MeshStandardMaterial({ color: '#fffde7', roughness: 0.45 });
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            const petal = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), jasmineMat);
+            petal.position.set(Math.cos(a) * 0.21, 0.06 + Math.sin(a) * 0.21, -0.35);
+            headGroup.add(petal);
+          }
+        }
+      } else if (avatar.hairStyle === 'ponytail') {
+        const tie = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.032, 8, 16), accentMat);
+        tie.position.set(0, 0.08, -0.4);
+        headGroup.add(tie);
+        const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.32, 8, 12), hairMat);
+        tail.position.set(0, -0.1, -0.5);
+        tail.rotation.x = 0.45;
+        tail.castShadow = true;
+        headGroup.add(tail);
+      } else if (avatar.hairStyle === 'twintails') {
+        [-1, 1].forEach((side) => {
+          const bow = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), accentMat);
+          bow.position.set(side * 0.37, 0.14, -0.1);
+          headGroup.add(bow);
+          const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.24, 8, 12), hairMat);
+          tail.position.set(side * 0.46, -0.02, -0.12);
+          tail.rotation.z = side * -0.3;
+          headGroup.add(tail);
+        });
+      } else if (avatar.hairStyle === 'long') {
+        const drape = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.32, 10, 16), hairMat);
+        drape.scale.set(1.12, 1.0, 0.56);
+        drape.position.set(0, -0.18, -0.26);
+        drape.castShadow = true;
+        headGroup.add(drape);
+      } else if (avatar.hairStyle === 'bob') {
+        const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.43, 0.38, 22, 1, false, Math.PI * 0.55, Math.PI * 0.9), hairMat);
+        bob.rotation.y = Math.PI / 2;
+        bob.position.set(0, -0.08, -0.06);
+        headGroup.add(bob);
+      }
+    }
 
     // Nameplate sprite above head
     const nameSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ transparent: true, depthTest: false })
+      new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })
     );
-    nameSprite.scale.set(1.75, 0.54, 1);
-    nameSprite.position.y = 1.88;
+    nameSprite.scale.set(1.72, 0.53, 1);
+    nameSprite.position.y = 1.96;
     nameSprite.renderOrder = 5;
     group.add(nameSprite);
 
@@ -712,17 +879,17 @@ export class KallanumScene3D {
       new THREE.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false })
     );
     roleSprite.scale.set(1.24, 1.54, 1);
-    roleSprite.position.set(0, 2.55, 0);
+    roleSprite.position.set(0, 2.66, 0);
     roleSprite.visible = false;
     roleSprite.renderOrder = 8;
     group.add(roleSprite);
 
     // Generous invisible hit target for easy mobile tapping / desktop clicking
     const hitMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.62, 1.9, 12),
+      new THREE.CylinderGeometry(0.64, 0.64, 2.0, 12),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hitMesh.position.y = 0.85;
+    hitMesh.position.y = 0.88;
     hitMesh.userData.playerId = player.id;
     group.add(hitMesh);
 
@@ -732,6 +899,8 @@ export class KallanumScene3D {
       group,
       bodyGroup,
       headGroup,
+      leftArmGroup,
+      rightArmGroup,
       ring,
       nameSprite,
       roleSprite,
@@ -948,23 +1117,29 @@ export class KallanumScene3D {
       if (this.cameraLerp.t >= 1) this.cameraLerp = null;
     }
 
-    // Animate seats (subtle breathing + hover reaction when Police hunts)
+    // Animate seats (gentle breathing, swaying arms + hover reaction when Police hunts)
     for (const seat of this.seats.values()) {
       const bob = Math.sin(elapsed * 2.1 + seat.phaseOffset) * 0.035;
       seat.bodyGroup.position.y = bob;
 
       const isHovered = this.hoveredSeatId === seat.playerId && this.interactiveMode === 'hunt';
-      const targetScale = isHovered ? 1.16 : 1.0;
+      const targetScale = isHovered ? 1.15 : 1.0;
       seat.headGroup.scale.lerp(
         new THREE.Vector3(targetScale, targetScale, targetScale),
         0.18
       );
+      if (seat.leftArmGroup && seat.rightArmGroup) {
+        const sway = Math.sin(elapsed * 2.1 + seat.phaseOffset) * 0.08;
+        const targetLift = isHovered ? -1.45 : sway;
+        seat.leftArmGroup.rotation.z = THREE.MathUtils.lerp(seat.leftArmGroup.rotation.z, -targetLift * (isHovered ? 1 : -1), 0.18);
+        seat.rightArmGroup.rotation.z = THREE.MathUtils.lerp(seat.rightArmGroup.rotation.z, targetLift * (isHovered ? 1 : -1), 0.18);
+      }
       if (isHovered) {
-        seat.ring.material.color.set('#e04335');
-        seat.ring.material.opacity = 0.9;
+        seat.ring.material.color.set('#e53935');
+        seat.ring.material.opacity = 0.92;
       } else if (this.interactiveMode === 'hunt' && seat.playerId !== this.youId) {
-        seat.ring.material.color.set('#f0cb78');
-        seat.ring.material.opacity = 0.3 + Math.sin(elapsed * 3.5 + seat.phaseOffset) * 0.15;
+        seat.ring.material.color.set('#ffc414');
+        seat.ring.material.opacity = 0.35 + Math.sin(elapsed * 3.5 + seat.phaseOffset) * 0.18;
       }
     }
 

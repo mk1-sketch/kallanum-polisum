@@ -2,6 +2,7 @@ import { ALL_ROLES, HIERARCHY_ROLES, ROLE_MAP, SPECIAL_ROLES, getRoleDesc, getRo
 import { AVATARS, AVATAR_MAP } from '/shared/avatars.js';
 import { I18N, t } from '/shared/i18n.js';
 import { KallanumScene3D } from './scene3d.js';
+import { getAvatarPortraitUrl } from './textures.js';
 import { sfx } from './sound.js';
 
 const SESSION_KEY = 'kp_session_v1';
@@ -220,7 +221,7 @@ function renderAvatarPicker() {
     btn.type = 'button';
     btn.className = `avatar-choice ${av.id === selectedAvatarId ? 'selected' : ''}`;
     btn.innerHTML = `
-      <span class="avatar-swatch" style="background:${av.shirt}24">${av.icon}</span>
+      <span class="avatar-swatch"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="${escapeHtml(av.name)}" /></span>
       <span class="avatar-label">${av.name}</span>
     `;
     btn.addEventListener('click', () => {
@@ -345,7 +346,7 @@ function renderLobby() {
     row.className = `player-row ${p.connected ? '' : 'offline'}`;
     row.innerHTML = `
       <div class="player-row-left">
-        <span class="player-avatar-dot" style="background:${av.shirt}24">${av.icon}</span>
+        <span class="player-avatar-dot"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="" /></span>
         <span class="player-row-name">${escapeHtml(p.name)}</span>
         ${p.isHost ? `<span class="mini-badge badge-host">${t(lang, 'hostBadge')}</span>` : ''}
         ${p.id === roomState.youId ? `<span class="mini-badge badge-you">${t(lang, 'youBadge')}</span>` : ''}
@@ -450,7 +451,7 @@ function renderPlayersStatusModal() {
     row.className = `player-row ${p.connected ? '' : 'offline'}`;
     row.innerHTML = `
       <div class="player-row-left">
-        <span class="player-avatar-dot" style="background:${av.shirt}24">${av.icon}</span>
+        <span class="player-avatar-dot"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="" /></span>
         <div>
           <div class="player-row-name">${escapeHtml(p.name)} ${p.id === roomState.youId ? `<span class="mini-badge badge-you">${t(lang, 'youBadge')}</span>` : ''}</div>
           <small class="tabular" style="color:var(--ink-muted);font-weight:700">${p.score} ${t(lang, 'pointsUnit')}</small>
@@ -556,7 +557,7 @@ function renderGameHud() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'suspect-chip';
-        btn.innerHTML = `<span class="dot-face" style="background:${av.shirt}24">${av.icon}</span>${escapeHtml(p.name)}`;
+        btn.innerHTML = `<span class="dot-face"><img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="" /></span>${escapeHtml(p.name)}`;
         btn.addEventListener('click', () => openAccuseModal(p.id));
         strip.appendChild(btn);
       });
@@ -575,8 +576,7 @@ function openAccuseModal(targetId) {
   if (!target) return;
   pendingAccuseId = targetId;
   const av = AVATAR_MAP[target.avatarId] || AVATARS[0];
-  $('accuse-avatar').textContent = av.icon;
-  $('accuse-avatar').style.background = `${av.shirt}24`;
+  $('accuse-avatar').innerHTML = `<img class="avatar-img" src="${getAvatarPortraitUrl(av)}" alt="${escapeHtml(target.name)}" />`;
   $('accuse-message').textContent = `${t(lang, 'accuseConfirmText')} ${target.name} ${t(lang, 'accuseAsThief')}`;
   $('modal-accuse').hidden = false;
   sfx.playClick();
