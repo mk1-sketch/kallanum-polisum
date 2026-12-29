@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
 import os from 'os';
 import path from 'path';
@@ -50,8 +51,40 @@ function getLocalUrls(port) {
   return urls;
 }
 
+const AUDIO_DIR = path.join(__dirname, 'public', 'audio');
+const AUDIO_EXTS = ['.mp3', '.wav', '.ogg', '.m4a'];
+const AUDIO_SLOTS = {
+  policeAnnounce: 'police-announce',
+  thiefCaught: 'thief-caught',
+  thiefEscaped: 'thief-escaped'
+};
+
+function detectStaticAudioFiles() {
+  const result = {};
+  let files = [];
+  try {
+    files = fs.readdirSync(AUDIO_DIR);
+  } catch {
+    return result;
+  }
+  for (const [slot, base] of Object.entries(AUDIO_SLOTS)) {
+    const match = files.find((f) => {
+      const lower = f.toLowerCase();
+      return AUDIO_EXTS.some((ext) => lower === `${base}${ext}`);
+    });
+    if (match) {
+      result[slot] = `/audio/${encodeURIComponent(match)}`;
+    }
+  }
+  return result;
+}
+
 app.get('/healthz', (req, res) => {
   res.status(200).send('ok');
+});
+
+app.get('/api/audio-files', (req, res) => {
+  res.json(detectStaticAudioFiles());
 });
 
 app.get('/api/server-info', (req, res) => {
@@ -230,28 +263,46 @@ function broadcastRoomState(room) {
 }
 
 function createSlipPositions(count) {
-  // Scatter folded paper chits organically inside the circular center of the table
+  // Clean evenly-spaced concentric layout inside the emerald felt center (zero overlap even for 15 slips!)
   const positions = [];
-  const maxR = count > 10 ? 1.85 : count > 6 ? 1.55 : 1.25;
-  for (let i = 0; i < count; i++) {
-    let best = null;
-    for (let attempt = 0; attempt < 40; attempt++) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = Math.sqrt(Math.random()) * maxR;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-      const tooClose = positions.some((p) => Math.hypot(p.x - x, p.z - z) < 0.62);
-      if (!tooClose) {
-        best = { x, z, rotY: Math.random() * Math.PI * 2 };
-        break;
-      }
+  const rotJitter = () => (Math.random() - 0.5) * 0.55;
+
+  if (count <= 4) {
+    const r = 1.05;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.PI / 4;
+      positions.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, rotY: rotJitter() });
     }
-    if (!best) {
-      const angle = (i / count) * Math.PI * 2;
-      const r = (i % 2 === 0 ? 0.65 : 1.45);
-      best = { x: Math.cos(angle) * r, z: Math.sin(angle) * r, rotY: Math.random() * Math.PI * 2 };
+    return positions;
+  }
+
+  if (count <= 8) {
+    // 1 in center (if odd), rest neatly spaced on one crisp ring
+    const ringCount = count % 2 === 1 ? count - 1 : count;
+    const r = count <= 6 ? 1.38 : 1.56;
+    if (count % 2 === 1) {
+      positions.push({ x: 0, z: 0, rotY: rotJitter() });
     }
-    positions.push(best);
+    for (let i = 0; i < ringCount; i++) {
+      const a = (i / ringCount) * Math.PI * 2 - Math.PI / 2;
+      positions.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, rotY: rotJitter() });
+    }
+    return positions;
+  }
+
+  // 9–15 players: inner ring + outer ring inside the emerald felt (max radius 2.08)
+  const innerCount = count <= 11 ? 3 : count <= 13 ? 4 : 5;
+  const outerCount = count - innerCount;
+  const innerR = innerCount <= 3 ? 0.85 : 0.98;
+  const outerR = 2.02;
+
+  for (let i = 0; i < innerCount; i++) {
+    const a = (i / innerCount) * Math.PI * 2 - Math.PI / 2;
+    positions.push({ x: Math.cos(a) * innerR, z: Math.sin(a) * innerR, rotY: rotJitter() });
+  }
+  for (let i = 0; i < outerCount; i++) {
+    const a = (i / outerCount) * Math.PI * 2 - Math.PI / 2 + Math.PI / outerCount;
+    positions.push({ x: Math.cos(a) * outerR, z: Math.sin(a) * outerR, rotY: rotJitter() });
   }
   return positions;
 }
@@ -487,6 +538,8 @@ function scheduleRoomCleanupIfEmpty(room) {
 io.on('connection', (socket) => {
   let activeRoomCode = null;
   let activePlayerId = null;
+
+  socket.emit('audio:map', detectStaticAudioFiles());
 
   function getActiveRoom() {
     if (!activeRoomCode) return null;

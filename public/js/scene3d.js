@@ -283,7 +283,8 @@ export class KallanumScene3D {
         e.clientX - this.pointerDownPos.x,
         e.clientY - this.pointerDownPos.y
       );
-      if (dist > 8) return; // Was an orbit drag, not a click
+      // Generous tolerance so slight thumb wobble on mobile never cancels a slip/face tap
+      if (dist > 22) return;
       this._updatePointer(e);
       this._handleClick();
     };
@@ -308,7 +309,7 @@ export class KallanumScene3D {
     if (this.interactiveMode === 'pick') {
       const pickables = [];
       for (const s of this.slips.values()) {
-        if (!s.pickedBy && s.settled) pickables.push(s.hitMesh);
+        if (!s.pickedBy) pickables.push(s.hitMesh);
       }
       const hits = this.raycaster.intersectObjects(pickables, false);
       if (hits.length > 0) {
@@ -336,7 +337,7 @@ export class KallanumScene3D {
     if (this.interactiveMode === 'pick') {
       const pickables = [];
       for (const s of this.slips.values()) {
-        if (!s.pickedBy && s.settled) pickables.push(s.hitMesh);
+        if (!s.pickedBy) pickables.push(s.hitMesh);
       }
       const hits = this.raycaster.intersectObjects(pickables, false);
       if (hits.length > 0) {
@@ -447,7 +448,7 @@ export class KallanumScene3D {
         this._setCameraTarget(new THREE.Vector3(0, 7.6 * s, 12.2 * s), new THREE.Vector3(0, 0.2, 0));
       } else if (state.phase === 'PICKING') {
         this.autoOrbit = false;
-        this._setCameraTarget(new THREE.Vector3(0, 10.2 * s, 10.8 * s), new THREE.Vector3(0, 0.15, 0));
+        this._setCameraTarget(new THREE.Vector3(0, 10.6 * k, 5.2 * k), new THREE.Vector3(0, 0.2, 0.25));
       } else if (state.phase === 'DISCUSSION') {
         this.autoOrbit = false;
         this._focusFromSeat(state.youId, 11.4 * s, 6.4 * s);
@@ -913,12 +914,27 @@ export class KallanumScene3D {
   _createSlipMesh(index) {
     const group = new THREE.Group();
 
-    // Folded cream paper chit body
+    // Sunny-yellow glow halo ring underneath (lights up when it's your turn to pick!)
+    const glowRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.56, 28),
+      new THREE.MeshBasicMaterial({
+        color: '#ffd64f',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    glowRing.rotation.x = -Math.PI / 2;
+    glowRing.position.y = -0.025;
+    group.add(glowRing);
+
+    // Bigger, chunkier folded cream paper chit body
     const base = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.055, 0.42),
+      new THREE.BoxGeometry(0.74, 0.08, 0.56),
       new THREE.MeshStandardMaterial({
         map: this.paperTex,
-        roughness: 0.72,
+        roughness: 0.65,
         metalness: 0.02
       })
     );
@@ -926,33 +942,33 @@ export class KallanumScene3D {
     base.receiveShadow = true;
     group.add(base);
 
-    // Slightly lifted folded upper flap for real folded-chit silhouette
+    // Lifted folded upper flap for unmistakable 3D chit silhouette
     const flap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.024, 0.21),
+      new THREE.BoxGeometry(0.72, 0.03, 0.28),
       new THREE.MeshStandardMaterial({
-        color: '#fbf0d8',
-        roughness: 0.75
+        color: '#fff9ec',
+        roughness: 0.68
       })
     );
-    flap.position.set(0, 0.04, -0.09);
-    flap.rotation.x = 0.14;
+    flap.position.set(0, 0.056, -0.12);
+    flap.rotation.x = 0.16;
     flap.castShadow = true;
     group.add(flap);
 
-    // Tiny vermilion wax seal dot
+    // Bold cherry-red glossy wax seal dot
     const seal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.065, 0.072, 0.025, 16),
-      new THREE.MeshStandardMaterial({ color: '#b83227', roughness: 0.38 })
+      new THREE.CylinderGeometry(0.095, 0.105, 0.036, 18),
+      new THREE.MeshStandardMaterial({ color: '#e53935', roughness: 0.28, metalness: 0.08 })
     );
-    seal.position.set(0, 0.048, 0.04);
+    seal.position.set(0, 0.068, 0.06);
     group.add(seal);
 
-    // Generous tap hitbox
+    // Very generous invisible tap hitbox (easy on small phone screens!)
     const hitMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.32, 0.62),
+      new THREE.BoxGeometry(1.06, 0.68, 0.86),
       new THREE.MeshBasicMaterial({ visible: false })
     );
-    hitMesh.position.y = 0.1;
+    hitMesh.position.y = 0.24;
     hitMesh.userData.slipIndex = index;
     group.add(hitMesh);
 
@@ -960,6 +976,7 @@ export class KallanumScene3D {
       index,
       group,
       base,
+      glowRing,
       hitMesh,
       pickedBy: null,
       settled: false,
@@ -1048,7 +1065,7 @@ export class KallanumScene3D {
     const s = k * (this.lastState.players.length > 10 ? 1.12 : 1.0);
     this.autoOrbit = false;
     if (this.phase === 'PICKING') {
-      this._setCameraTarget(new THREE.Vector3(0, 10.2 * s, 10.8 * s), new THREE.Vector3(0, 0.15, 0));
+      this._setCameraTarget(new THREE.Vector3(0, 10.6 * k, 5.2 * k), new THREE.Vector3(0, 0.2, 0.25));
     } else if (this.phase === 'DISCUSSION') {
       this._focusFromSeat(this.youId, 11.4 * s, 6.4 * s);
     } else if (this.phase === 'REVEAL' || this.phase === 'FINISHED') {
@@ -1182,10 +1199,16 @@ export class KallanumScene3D {
         }
       } else if (this.interactiveMode === 'pick' && !slip.pickedBy && slip.settled) {
         const isHov = this.hoveredSlipIndex === slip.index;
-        const targetY = TABLE_TOP_Y + (isHov ? 0.28 : 0.055 + Math.sin(elapsed * 2.6 + slip.index) * 0.015);
+        const targetY = TABLE_TOP_Y + (isHov ? 0.34 : 0.08 + Math.sin(elapsed * 3.0 + slip.index) * 0.03);
         slip.group.position.y = THREE.MathUtils.lerp(slip.group.position.y, targetY, 0.22);
-        const s = isHov ? 1.18 : 1.0;
+        const s = isHov ? 1.22 : 1.04;
         slip.group.scale.lerp(new THREE.Vector3(s, s, s), 0.22);
+        if (slip.glowRing) {
+          slip.glowRing.material.opacity = isHov ? 0.95 : 0.42 + Math.sin(elapsed * 3.8 + slip.index) * 0.22;
+          slip.glowRing.material.color.set(isHov ? '#ffffff' : '#ffd64f');
+        }
+      } else if (slip.glowRing) {
+        slip.glowRing.material.opacity = 0;
       }
     }
 

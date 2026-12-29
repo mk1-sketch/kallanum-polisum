@@ -55,7 +55,11 @@ const socket = window.io({
   reconnectionDelay: 1000
 });
 
-// Fetch server LAN URLs so host shares the exact Wi-Fi link
+// Unlock mobile Web Audio / HTML5 Audio on first user interaction so every player hears server events
+document.addEventListener('pointerdown', () => sfx.unlock(), { once: true, passive: true });
+document.addEventListener('keydown', () => sfx.unlock(), { once: true, passive: true });
+
+// Fetch server LAN URLs & custom audio files
 async function loadServerInfo() {
   try {
     const res = await fetch('/api/server-info');
@@ -68,6 +72,23 @@ async function loadServerInfo() {
   }
 }
 loadServerInfo();
+
+async function loadAudioFiles() {
+  try {
+    const res = await fetch('/api/audio-files');
+    if (res.ok) {
+      const map = await res.json();
+      sfx.setStaticAudioMap(map);
+    }
+  } catch {
+    // Socket.IO audio:map also delivers this
+  }
+}
+loadAudioFiles();
+
+socket.on('audio:map', (map) => {
+  sfx.setStaticAudioMap(map);
+});
 
 function getShareBaseUrl() {
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -516,6 +537,37 @@ function renderGameHud() {
         : t(lang, 'discussionHint');
       $('status-extra').textContent = `${t(lang, 'round')} ${round.roundNumber}`;
     }
+  }
+
+  // Quick-Pick Folded Paper Slip Tray (shown ONLY when manual picking and player hasn't picked yet!)
+  const showSlipTray = roomState.phase === 'PICKING' && round.pickMode === 'manual' && !myAssign;
+  $('slip-tray').hidden = !showSlipTray;
+  if (showSlipTray) {
+    $('lbl-slip-tray-title').textContent = lang === 'ml'
+      ? 'മേശയിലോ താഴെയോ ഒരു ചീട്ട് തിരഞ്ഞെടുക്കുക:'
+      : 'Tap a slip on the table or pick below:';
+    const grid = $('slip-tray-grid');
+    grid.innerHTML = '';
+    round.slips.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const taken = Boolean(s.pickedBy);
+      btn.className = `slip-btn ${taken ? 'taken' : ''}`;
+      btn.disabled = taken;
+      btn.innerHTML = `
+        <span class="slip-wax" aria-hidden="true"></span>
+        <span class="slip-num tabular">#${s.index + 1}</span>
+      `;
+      if (!taken) {
+        btn.addEventListener('click', () => {
+          sfx.playPick();
+          socket.emit('round:pickSlip', { slipIndex: s.index }, (res) => {
+            if (res?.ok) secretVisible = true;
+          });
+        });
+      }
+      grid.appendChild(btn);
+    });
   }
 
   // Secret role peek card
