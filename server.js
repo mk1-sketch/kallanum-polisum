@@ -29,10 +29,33 @@ const io = new Server(server, {
   pingTimeout: 20000
 });
 
-// Serve static app + local Three.js & shared modules (100% offline-capable!)
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/shared', express.static(path.join(__dirname, 'shared')));
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three')));
+// Serve static app with smart browser caching to minimize Render bandwidth usage
+const setSmartCacheHeaders = (res, filePath) => {
+  if (filePath.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-cache');
+  } else if (/\.(mp3|wav|ogg|m4a|webm)$/i.test(filePath)) {
+    res.setHeader('Cache-Control', 'public, max-age=2592000'); // 30 days
+  } else if (/\.(css|js|png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(filePath)) {
+    res.setHeader('Cache-Control', 'public, max-age=86400'); // 1 day (ETag revalidates updates)
+  }
+};
+
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  lastModified: true,
+  setHeaders: setSmartCacheHeaders
+}));
+app.use('/shared', express.static(path.join(__dirname, 'shared'), {
+  etag: true,
+  lastModified: true,
+  maxAge: '1d'
+}));
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three'), {
+  etag: true,
+  lastModified: true,
+  maxAge: '30d',
+  immutable: true
+}));
 
 // Utility: discover primary LAN IPv4 addresses so friends on same Wi-Fi can join via one link
 function getLocalUrls(port) {
